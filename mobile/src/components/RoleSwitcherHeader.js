@@ -1,12 +1,6 @@
 import React, { useState } from "react";
-import {
-  Linking,
-  Modal,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { Linking, Modal, StyleSheet, TouchableOpacity, View } from "react-native";
+import { Text } from "./AppText";
 import { Ionicons } from "@expo/vector-icons";
 import { useUserRole } from "../context/UserRoleContext";
 import { darkColors, lightColors, theme, useThemeMode } from "../theme";

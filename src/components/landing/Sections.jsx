@@ -1,7 +1,8 @@
 import React, { useState } from "react";
 import { Reveal, Tag } from "./Reveal";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { Scene3D } from "./Scene3D";
+import { emailError } from "./validation";
 import communityApp from "@/assets/community-app.jpg";
 import {
   Check,
@@ -17,33 +18,44 @@ import {
   Database,
   Cpu,
   Layers,
+  Menu,
+  X,
 } from "lucide-react";
 
+const navLinks = [
+  ["/features", "Features"],
+  ["/pricing", "Pricing"],
+  ["/templates", "Templates"],
+  ["/docs", "Docs"],
+  ["/about", "About"],
+];
+
 export function Nav() {
+  const [open, setOpen] = useState(false);
   return (
-    <header className="fixed inset-x-0 top-0 z-50 flex justify-center px-4 pt-4">
+    <header className="fixed inset-x-0 top-0 z-[60] flex flex-col items-center px-4 pt-4">
       <nav className="flex w-full max-w-6xl items-center justify-between rounded-full border border-border bg-card/80 px-6 py-3 backdrop-blur-xl shadow-2xl">
-        <Link to="/" className="font-display text-lg font-bold tracking-tight text-foreground flex items-center space-x-1">
-          <span>buildverse</span><span className="text-primary">.</span>
+        <Link
+          to="/"
+          className="font-display text-lg font-bold tracking-tight text-foreground flex items-center space-x-1"
+        >
+          <span>buildverse</span>
+          <span className="text-primary">.</span>
         </Link>
 
         {/* PUBLIC NAV LINKS */}
         <ul className="hidden items-center gap-7 text-xs font-bold text-muted-foreground md:flex">
-          <li>
-            <Link to="/features" className="transition-colors hover:text-foreground">Features</Link>
-          </li>
-          <li>
-            <Link to="/pricing" className="transition-colors hover:text-foreground">Pricing</Link>
-          </li>
-          <li>
-            <Link to="/templates" className="transition-colors hover:text-foreground">Templates</Link>
-          </li>
-          <li>
-            <Link to="/docs" className="transition-colors hover:text-foreground">Docs</Link>
-          </li>
-          <li>
-            <Link to="/about" className="transition-colors hover:text-foreground">About</Link>
-          </li>
+          {navLinks.map(([to, label]) => (
+            <li key={to}>
+              <Link
+                to={to}
+                className="transition-colors hover:text-foreground"
+                activeProps={{ className: "text-foreground" }}
+              >
+                {label}
+              </Link>
+            </li>
+          ))}
         </ul>
 
         {/* PREMIUM SIGN IN & JOIN BUTTONS */}
@@ -60,13 +72,47 @@ export function Nav() {
           >
             Join now →
           </Link>
+          <button
+            type="button"
+            onClick={() => setOpen((o) => !o)}
+            aria-expanded={open}
+            aria-controls="mobile-nav"
+            aria-label={open ? "Close menu" : "Open menu"}
+            className="grid size-9 place-items-center rounded-full border border-border text-foreground md:hidden"
+          >
+            {open ? <X className="size-4" /> : <Menu className="size-4" />}
+          </button>
         </div>
       </nav>
+
+      {open && (
+        <ul
+          id="mobile-nav"
+          className="mt-2 w-full max-w-6xl space-y-1 rounded-3xl border border-border bg-card/95 p-3 text-sm font-bold text-muted-foreground backdrop-blur-xl shadow-2xl md:hidden"
+        >
+          {[...navLinks, ["/login", "Sign in"]].map(([to, label]) => (
+            <li key={to}>
+              <Link
+                to={to}
+                onClick={() => setOpen(false)}
+                className="block rounded-2xl px-4 py-2.5 transition-colors hover:bg-surface-elevated hover:text-foreground"
+                activeProps={{ className: "text-foreground" }}
+              >
+                {label}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
     </header>
   );
 }
 
 export function Hero() {
+  const navigate = useNavigate();
+  const [email, setEmail] = useState("");
+  const [error, setError] = useState("");
+  const [sent, setSent] = useState(false);
   return (
     <section
       id="top"
@@ -81,7 +127,8 @@ export function Hero() {
       <div
         className="pointer-events-none absolute inset-0"
         style={{
-          background: "radial-gradient(55% 40% at 50% 45%, var(--background) 15%, transparent 78%)",
+          background:
+            "radial-gradient(55% 40% at 50% 45%, var(--background) 15%, transparent 78%)",
         }}
         aria-hidden
       />
@@ -89,31 +136,64 @@ export function Hero() {
         <Reveal>
           <Tag>Cohort 12 — open</Tag>
           <h1 className="mt-6 text-5xl leading-[0.95] font-bold md:text-7xl font-display">
-            Where developers <span className="text-gradient">never stop</span> building
+            Where developers <span className="text-gradient">never stop</span>{" "}
+            building
           </h1>
           <p className="mx-auto mt-6 max-w-xl text-base text-muted-foreground md:text-lg">
-            Lessons, live critiques and a community of 10,000+ engineers. Learn the craft
-            from the people already shipping it.
+            Lessons, live critiques and a community of 10,000+ engineers. Learn
+            the craft from the people already shipping it.
           </p>
         </Reveal>
         <Reveal delay={140}>
           <form
-            onSubmit={(e) => e.preventDefault()}
-            className="mx-auto mt-9 flex max-w-md flex-col gap-3 sm:flex-row"
+            noValidate
+            onSubmit={(e) => {
+              e.preventDefault();
+              const err = emailError(email);
+              setError(err);
+              if (err) return;
+              setSent(true);
+              setTimeout(() => navigate({ to: "/register" }), 900);
+            }}
+            className="mx-auto mt-9 max-w-md"
           >
-            <input
-              type="email"
-              required
-              placeholder="you@studio.com"
-              aria-label="Email address"
-              className="h-12 flex-1 rounded-full border border-input bg-card px-5 text-sm outline-none placeholder:text-muted-foreground focus:border-primary"
-            />
-            <button
-              type="submit"
-              className="h-12 rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground transition-transform hover:scale-105"
-            >
-              Start building
-            </button>
+            <div className="flex flex-col gap-3 sm:flex-row">
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  if (error) setError(emailError(e.target.value));
+                }}
+                maxLength={254}
+                placeholder="you@studio.com"
+                aria-label="Email address"
+                aria-invalid={!!error}
+                aria-describedby={error ? "hero-email-error" : undefined}
+                className={`h-12 rounded-full border sm:flex-1 bg-card px-5 text-sm outline-none placeholder:text-muted-foreground focus:border-primary ${error ? "border-destructive" : "border-input"}`}
+              />
+              <button
+                type="submit"
+                disabled={sent}
+                className="h-12 rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground transition-transform hover:scale-105 disabled:opacity-70"
+              >
+                {sent ? "You're in →" : "Start building"}
+              </button>
+            </div>
+            {error && (
+              <p
+                id="hero-email-error"
+                role="alert"
+                className="mt-2 text-left text-xs text-destructive sm:pl-5"
+              >
+                {error}
+              </p>
+            )}
+            {sent && (
+              <p role="status" className="mt-2 text-xs text-primary">
+                Great — taking you to sign up…
+              </p>
+            )}
           </form>
         </Reveal>
       </div>
@@ -127,15 +207,31 @@ const skills = [
     level: "Core",
     body: "Tokens, components and the discipline to keep them alive.",
   },
-  { title: "Web design", level: "Core", body: "Layout, type and rhythm that feels effortless." },
+  {
+    title: "Web design",
+    level: "Core",
+    body: "Layout, type and rhythm that feels effortless.",
+  },
   {
     title: "Product thinking",
     level: "Advanced",
     body: "Frame the problem before you open the canvas.",
   },
-  { title: "Motion", level: "Advanced", body: "Timing and easing that reads as quality." },
-  { title: "Brand identity", level: "Core", body: "Marks and voice that survive reality." },
-  { title: "AI workflows", level: "New", body: "Ship faster without looking generated." },
+  {
+    title: "Motion",
+    level: "Advanced",
+    body: "Timing and easing that reads as quality.",
+  },
+  {
+    title: "Brand identity",
+    level: "Core",
+    body: "Marks and voice that survive reality.",
+  },
+  {
+    title: "AI workflows",
+    level: "New",
+    body: "Ship faster without looking generated.",
+  },
 ];
 
 export function Skills() {
@@ -143,9 +239,12 @@ export function Skills() {
     <section id="curriculum" className="px-4 py-24">
       <div className="mx-auto max-w-5xl">
         <Reveal className="text-center">
-          <h2 className="text-3xl font-bold md:text-5xl font-display">Expand your skillset</h2>
+          <h2 className="text-3xl font-bold md:text-5xl font-display">
+            Expand your skillset
+          </h2>
           <p className="mx-auto mt-3 max-w-lg text-muted-foreground">
-            Six tracks, built as a single curriculum. Start anywhere, finish everywhere.
+            Six tracks, built as a single curriculum. Start anywhere, finish
+            everywhere.
           </p>
         </Reveal>
         <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -158,7 +257,9 @@ export function Skills() {
                     {s.level}
                   </span>
                 </div>
-                <h3 className="mt-5 text-lg font-semibold font-display">{s.title}</h3>
+                <h3 className="mt-5 text-lg font-semibold font-display">
+                  {s.title}
+                </h3>
                 <p className="mt-2 text-sm text-muted-foreground">{s.body}</p>
               </article>
             </Reveal>
@@ -169,7 +270,9 @@ export function Skills() {
   );
 }
 
-{/* NEW HIGH-CRAFT VS CODE TERMINAL SYNC SHOWCASE SECTION */}
+{
+  /* NEW HIGH-CRAFT VS CODE TERMINAL SYNC SHOWCASE SECTION */
+}
 export function TerminalSyncSection() {
   return (
     <section className="px-4 py-24 relative overflow-hidden bg-card/40 border-y border-border/60">
@@ -177,10 +280,13 @@ export function TerminalSyncSection() {
         <Reveal className="text-center">
           <Tag>Bi-Directional Git Sync</Tag>
           <h2 className="mt-4 text-3xl font-bold md:text-5xl font-display">
-            Code in <span className="text-gradient">VS Code</span>, ship to BuildVerse
+            Code in <span className="text-gradient">VS Code</span>, ship to
+            BuildVerse
           </h2>
           <p className="mx-auto mt-3 max-w-2xl text-muted-foreground">
-            Run simple terminal commands from any folder on your machine. Pushed code and commits sync live to your team&apos;s cloud repository in real time.
+            Run simple terminal commands from any folder on your machine. Pushed
+            code and commits sync live to your team&apos;s cloud repository in
+            real time.
           </p>
         </Reveal>
 
@@ -192,10 +298,14 @@ export function TerminalSyncSection() {
                 <span>PUSH FROM LOCAL VS CODE</span>
               </div>
               <p className="text-xs text-muted-foreground">
-                Scans all new files, changes, and commit logs from your terminal and pushes them directly to BuildVerse DB.
+                Scans all new files, changes, and commit logs from your terminal
+                and pushes them directly to BuildVerse DB.
               </p>
               <div className="p-4 rounded-2xl bg-[#09090B] font-mono text-xs text-emerald-400 border border-border">
-                <code>npm run sync:commit "feat: add user auth" -- --project="Mobile App"</code>
+                <code>
+                  npm run sync:commit "feat: add user auth" -- --project="Mobile
+                  App"
+                </code>
               </div>
             </div>
           </Reveal>
@@ -207,7 +317,8 @@ export function TerminalSyncSection() {
                 <span>PULL FROM BUILDVERSE REMOTE</span>
               </div>
               <p className="text-xs text-muted-foreground">
-                Fetches all latest cloud code files and writes them directly into any local VS Code folder on disk.
+                Fetches all latest cloud code files and writes them directly
+                into any local VS Code folder on disk.
               </p>
               <div className="p-4 rounded-2xl bg-[#09090B] font-mono text-xs text-emerald-400 border border-border">
                 <code>npm run sync:pull -- --project="Mobile App"</code>
@@ -251,7 +362,9 @@ export function Community() {
         <div className="mt-14 grid grid-cols-2 gap-8 sm:grid-cols-5">
           {stats.map(([value, label], i) => (
             <Reveal key={label} delay={i * 60}>
-              <p className="font-display text-3xl font-bold md:text-4xl">{value}</p>
+              <p className="font-display text-3xl font-bold md:text-4xl">
+                {value}
+              </p>
               <p className="mt-1 text-sm text-muted-foreground">{label}</p>
             </Reveal>
           ))}
@@ -275,9 +388,12 @@ export function Mentors() {
     <section id="mentors" className="px-4 py-24">
       <div className="mx-auto max-w-5xl">
         <Reveal>
-          <h2 className="text-3xl font-bold md:text-5xl font-display">Learn from lead mentors</h2>
+          <h2 className="text-3xl font-bold md:text-5xl font-display">
+            Learn from lead mentors
+          </h2>
           <p className="mt-3 max-w-md text-muted-foreground">
-            Every session unlocks the working knowledge of engineers leading today&apos;s best teams.
+            Every session unlocks the working knowledge of engineers leading
+            today&apos;s best teams.
           </p>
         </Reveal>
         <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -292,7 +408,9 @@ export function Mentors() {
                 </span>
                 <div>
                   <p className="text-xs text-primary font-bold">{m.name}</p>
-                  <p className="font-display text-base font-semibold">{m.topic}</p>
+                  <p className="font-display text-base font-semibold">
+                    {m.topic}
+                  </p>
                 </div>
               </div>
             </Reveal>
@@ -304,10 +422,22 @@ export function Mentors() {
 }
 
 const quotes = [
-  ["The code reviews alone paid for the year. I ship twice as fast.", "Ana R., Full-Stack Engineer"],
-  ["Best engineering community on the internet, and it's not even close.", "Kyle B., Founder"],
-  ["I stopped guessing at architecture and state management.", "Marco T., Lead Engineer"],
-  ["Six weeks in and my portfolio landed me three interviews.", "Priya S., Mobile Developer"],
+  [
+    "The code reviews alone paid for the year. I ship twice as fast.",
+    "Ana R., Full-Stack Engineer",
+  ],
+  [
+    "Best engineering community on the internet, and it's not even close.",
+    "Kyle B., Founder",
+  ],
+  [
+    "I stopped guessing at architecture and state management.",
+    "Marco T., Lead Engineer",
+  ],
+  [
+    "Six weeks in and my portfolio landed me three interviews.",
+    "Priya S., Mobile Developer",
+  ],
 ];
 
 export function Testimonials() {
@@ -316,7 +446,9 @@ export function Testimonials() {
     <section className="overflow-hidden py-24">
       <Reveal className="px-4 text-center">
         <Tag>Reviews</Tag>
-        <h2 className="mt-5 text-3xl font-bold md:text-5xl font-display">What engineers say about us</h2>
+        <h2 className="mt-5 text-3xl font-bold md:text-5xl font-display">
+          What engineers say about us
+        </h2>
       </Reveal>
       <div className="mt-12 flex w-max animate-marquee gap-4 hover:[animation-play-state:paused]">
         {row.map(([quote, author], i) => (
@@ -324,8 +456,12 @@ export function Testimonials() {
             key={`${author}-${i}`}
             className="w-[320px] shrink-0 rounded-2xl border border-border bg-card p-6"
           >
-            <blockquote className="text-sm leading-relaxed">&ldquo;{quote}&rdquo;</blockquote>
-            <figcaption className="mt-4 text-xs text-muted-foreground">{author}</figcaption>
+            <blockquote className="text-sm leading-relaxed">
+              &ldquo;{quote}&rdquo;
+            </blockquote>
+            <figcaption className="mt-4 text-xs text-muted-foreground">
+              {author}
+            </figcaption>
           </figure>
         ))}
       </div>
@@ -333,7 +469,9 @@ export function Testimonials() {
   );
 }
 
-{/* CLEAN PRICING TIER WITH NO DUMMY DASHES & SLEEK GREEN CHECKMARKS */}
+{
+  /* CLEAN PRICING TIER WITH NO DUMMY DASHES & SLEEK GREEN CHECKMARKS */
+}
 const plans = [
   {
     name: "Free",
@@ -382,7 +520,8 @@ export function Pricing() {
             Start your journey <span className="text-gradient">today</span>
           </h2>
           <p className="mt-3 text-sm text-muted-foreground max-w-md mx-auto">
-            Choose the plan that fits your engineering goals. Upgrade or cancel anytime.
+            Choose the plan that fits your engineering goals. Upgrade or cancel
+            anytime.
           </p>
         </Reveal>
 
@@ -403,12 +542,18 @@ export function Pricing() {
                 )}
 
                 <div className="flex items-center justify-between">
-                  <p className="font-display text-base font-bold text-foreground">{p.name}</p>
+                  <p className="font-display text-base font-bold text-foreground">
+                    {p.name}
+                  </p>
                 </div>
 
                 <div className="mt-5 flex items-baseline space-x-1">
-                  <span className="font-display text-5xl font-bold text-foreground">{p.price}</span>
-                  <span className="text-xs font-semibold text-muted-foreground">/ month</span>
+                  <span className="font-display text-5xl font-bold text-foreground">
+                    {p.price}
+                  </span>
+                  <span className="text-xs font-semibold text-muted-foreground">
+                    / month
+                  </span>
                 </div>
 
                 <div className="my-6 border-t border-border/60" />
@@ -443,7 +588,9 @@ export function Pricing() {
   );
 }
 
-{/* INTERACTIVE FAQ ACCORDION SECTION */}
+{
+  /* INTERACTIVE FAQ ACCORDION SECTION */
+}
 export function FAQSection() {
   const [openIndex, setOpenIndex] = useState(0);
 
@@ -481,14 +628,25 @@ export function FAQSection() {
             <Reveal key={idx} delay={idx * 60}>
               <div className="rounded-2xl border border-border/80 bg-card overflow-hidden transition-all">
                 <button
+                  type="button"
+                  id={`faq-q-${idx}`}
+                  aria-expanded={openIndex === idx}
+                  aria-controls={`faq-a-${idx}`}
                   onClick={() => setOpenIndex(openIndex === idx ? -1 : idx)}
                   className="w-full p-5 text-left flex items-center justify-between font-display font-bold text-sm text-foreground hover:text-primary transition-colors"
                 >
                   <span>{faq.q}</span>
-                  <ChevronDown className={`w-4 h-4 text-muted-foreground transition-transform ${openIndex === idx ? "rotate-180 text-primary" : ""}`} />
+                  <ChevronDown
+                    className={`w-4 h-4 text-muted-foreground transition-transform ${openIndex === idx ? "rotate-180 text-primary" : ""}`}
+                  />
                 </button>
                 {openIndex === idx && (
-                  <div className="px-5 pb-5 text-xs text-muted-foreground leading-relaxed border-t border-border/40 pt-3">
+                  <div
+                    id={`faq-a-${idx}`}
+                    role="region"
+                    aria-labelledby={`faq-q-${idx}`}
+                    className="px-5 pb-5 text-xs text-muted-foreground leading-relaxed border-t border-border/40 pt-3"
+                  >
                     {faq.a}
                   </div>
                 )}
@@ -501,17 +659,21 @@ export function FAQSection() {
   );
 }
 
-{/* CALL TO ACTION BANNER SECTION */}
+{
+  /* CALL TO ACTION BANNER SECTION */
+}
 export function CtaBanner() {
   return (
     <section className="px-4 py-20 relative overflow-hidden">
       <div className="mx-auto max-w-5xl p-10 rounded-3xl bg-gradient-to-r from-primary/10 via-card to-card border border-primary/30 text-center space-y-6 shadow-2xl relative">
         <Reveal>
           <h2 className="text-3xl font-bold md:text-5xl font-display leading-tight">
-            Ready to ship software <span className="text-gradient">faster than ever</span>?
+            Ready to ship software{" "}
+            <span className="text-gradient">faster than ever</span>?
           </h2>
           <p className="mt-3 text-sm text-muted-foreground max-w-lg mx-auto">
-            Join over 10,000 engineers building real-world applications with BuildVerse.
+            Join over 10,000 engineers building real-world applications with
+            BuildVerse.
           </p>
           <div className="pt-4 flex flex-col sm:flex-row items-center justify-center gap-4">
             <Link
@@ -549,22 +711,56 @@ export function Footer() {
           <ul className="space-y-2">
             <li className="text-foreground font-bold">Learn</li>
             <li>
-              <Link to="/features" className="hover:text-foreground transition-colors">Features</Link>
+              <Link
+                to="/features"
+                className="hover:text-foreground transition-colors"
+              >
+                Features
+              </Link>
             </li>
             <li>
-              <Link to="/templates" className="hover:text-foreground transition-colors">Templates</Link>
+              <Link
+                to="/templates"
+                className="hover:text-foreground transition-colors"
+              >
+                Templates
+              </Link>
             </li>
           </ul>
           <ul className="space-y-2">
             <li className="text-foreground font-bold">Company</li>
             <li>
-              <Link to="/about" className="hover:text-foreground transition-colors">About</Link>
+              <Link
+                to="/about"
+                className="hover:text-foreground transition-colors"
+              >
+                About
+              </Link>
             </li>
             <li>
-              <Link to="/pricing" className="hover:text-foreground transition-colors">Pricing</Link>
+              <Link
+                to="/pricing"
+                className="hover:text-foreground transition-colors"
+              >
+                Pricing
+              </Link>
             </li>
             <li>
-              <Link to="/docs" className="hover:text-foreground transition-colors">Docs</Link>
+              <Link
+                to="/docs"
+                className="hover:text-foreground transition-colors"
+              >
+                Docs
+              </Link>
+            </li>
+            <li>
+              <Link
+                to="/about"
+                hash="contact"
+                className="hover:text-foreground transition-colors"
+              >
+                Contact
+              </Link>
             </li>
           </ul>
         </div>

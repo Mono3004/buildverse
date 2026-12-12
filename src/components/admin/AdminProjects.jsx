@@ -1,7 +1,15 @@
 import React, { useEffect, useState } from "react";
 import {
-  FolderGit2, Plus, Trash2, Search, RefreshCw, GitCommit,
-  UserCheck, Users, X, ChevronDown,
+  FolderGit2,
+  Plus,
+  Trash2,
+  Search,
+  RefreshCw,
+  GitCommit,
+  UserCheck,
+  Users,
+  X,
+  ChevronDown,
 } from "lucide-react";
 import { fetchProjects, createProject, deleteProject } from "@/lib/workspace";
 
@@ -46,7 +54,9 @@ export default function AdminProjects() {
         const json = await res.json();
         if (json.success && Array.isArray(json.data)) {
           setMentors(json.data.filter((u) => u.role === "mentor"));
-          setStudents(json.data.filter((u) => u.role === "student" || u.role === "user"));
+          setStudents(
+            json.data.filter((u) => u.role === "student" || u.role === "user"),
+          );
         }
       }
     } catch {
@@ -88,24 +98,33 @@ export default function AdminProjects() {
     setAssignMsg("");
 
     try {
-      const mentor = mentors.find((m) => m._id === selectedMentor || m.id === selectedMentor);
-      const student = students.find((s) => s._id === selectedStudent || s.id === selectedStudent);
+      const mentor = mentors.find(
+        (m) => m._id === selectedMentor || m.id === selectedMentor,
+      );
+      const student = students.find(
+        (s) => s._id === selectedStudent || s.id === selectedStudent,
+      );
 
-      const res = await fetch(`${API_BASE}/projects/${assignModal.project.id}/assign-mentor`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          mentorId: mentor?._id || mentor?.id,
-          mentorName: mentor?.name,
-          mentorEmail: mentor?.email,
-          studentId: student?._id || student?.id,
-          studentName: student?.name,
-        }),
-      });
+      const res = await fetch(
+        `${API_BASE}/projects/${assignModal.project.id}/assign-mentor`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            mentorId: mentor?._id || mentor?.id,
+            mentorName: mentor?.name,
+            mentorEmail: mentor?.email,
+            studentId: student?._id || student?.id,
+            studentName: student?.name,
+          }),
+        },
+      );
 
       const data = await res.json();
       if (data.success) {
-        setAssignMsg(`✅ ${mentor?.name || "Mentor"} assigned successfully! Notification sent.`);
+        setAssignMsg(
+          `✅ ${mentor?.name || "Mentor"} assigned successfully! Notification sent.`,
+        );
         await loadProjects();
         setTimeout(() => {
           setAssignModal(null);
@@ -126,7 +145,7 @@ export default function AdminProjects() {
   const filteredProjects = projects.filter(
     (p) =>
       p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (p.description || "").toLowerCase().includes(searchQuery.toLowerCase())
+      (p.description || "").toLowerCase().includes(searchQuery.toLowerCase()),
   );
 
   return (
@@ -138,7 +157,8 @@ export default function AdminProjects() {
             Project Workspace Management
           </h1>
           <p className="text-xs text-muted-foreground mt-1">
-            Manage repositories, assign mentors to students, and track active workspaces.
+            Manage repositories, assign mentors to students, and track active
+            workspaces.
           </p>
         </div>
 
@@ -148,7 +168,9 @@ export default function AdminProjects() {
             className="p-2.5 rounded-2xl bg-surface-elevated border border-border text-muted-foreground hover:text-foreground transition-colors flex items-center space-x-1.5 text-xs font-bold"
             title="Refresh Projects"
           >
-            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin text-primary" : ""}`} />
+            <RefreshCw
+              className={`w-4 h-4 ${loading ? "animate-spin text-primary" : ""}`}
+            />
             <span>Sync</span>
           </button>
 
@@ -178,9 +200,12 @@ export default function AdminProjects() {
       {filteredProjects.length === 0 ? (
         <div className="p-12 rounded-3xl bg-card border border-dashed border-border text-center space-y-3 shadow-xl">
           <FolderGit2 className="w-12 h-12 text-primary mx-auto opacity-70" />
-          <h3 className="text-base font-bold text-foreground font-display">No Repositories Found in Database</h3>
+          <h3 className="text-base font-bold text-foreground font-display">
+            No Repositories Found in Database
+          </h3>
           <p className="text-xs text-muted-foreground max-w-sm mx-auto">
-            No projects currently match your search. Create a new repository to start tracking files, commits, and Kanban sprints.
+            No projects currently match your search. Create a new repository to
+            start tracking files, commits, and Kanban sprints.
           </p>
           <button
             onClick={() => setShowAddModal(true)}
@@ -234,8 +259,12 @@ export default function AdminProjects() {
                 {/* PROGRESS BAR */}
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between text-xs font-bold">
-                    <span className="text-muted-foreground">Completion Status</span>
-                    <span className="font-mono text-primary">{proj.progress || 50}%</span>
+                    <span className="text-muted-foreground">
+                      Completion Status
+                    </span>
+                    <span className="font-mono text-primary">
+                      {proj.progress || 50}%
+                    </span>
                   </div>
                   <div className="w-full bg-surface-elevated h-2 rounded-full overflow-hidden border border-border">
                     <div
@@ -279,10 +308,15 @@ export default function AdminProjects() {
                   <UserCheck className="w-5 h-5 text-primary" />
                   <span>Assign Mentor to Project</span>
                 </h3>
-                <p className="text-[11px] text-muted-foreground mt-0.5">{assignModal.project.name}</p>
+                <p className="text-[11px] text-muted-foreground mt-0.5">
+                  {assignModal.project.name}
+                </p>
               </div>
               <button
-                onClick={() => { setAssignModal(null); setAssignMsg(""); }}
+                onClick={() => {
+                  setAssignModal(null);
+                  setAssignMsg("");
+                }}
                 className="p-1.5 rounded-xl text-muted-foreground hover:text-foreground"
               >
                 <X className="w-4 h-4" />
@@ -291,7 +325,9 @@ export default function AdminProjects() {
 
             <form onSubmit={handleAssignMentor} className="space-y-4">
               <div>
-                <label className="text-xs font-bold text-muted-foreground mb-1 block">Select Mentor</label>
+                <label className="text-xs font-bold text-muted-foreground mb-1 block">
+                  Select Mentor
+                </label>
                 <select
                   required
                   value={selectedMentor}
@@ -311,7 +347,9 @@ export default function AdminProjects() {
               </div>
 
               <div>
-                <label className="text-xs font-bold text-muted-foreground mb-1 block">Notify Student (optional)</label>
+                <label className="text-xs font-bold text-muted-foreground mb-1 block">
+                  Notify Student (optional)
+                </label>
                 <select
                   value={selectedStudent}
                   onChange={(e) => setSelectedStudent(e.target.value)}
@@ -327,11 +365,13 @@ export default function AdminProjects() {
               </div>
 
               {assignMsg && (
-                <div className={`p-3 rounded-2xl text-xs font-bold ${
-                  assignMsg.startsWith("✅")
-                    ? "bg-emerald-500/10 border border-emerald-500/20 text-emerald-400"
-                    : "bg-rose-500/10 border border-rose-500/20 text-rose-400"
-                }`}>
+                <div
+                  className={`p-3 rounded-2xl text-xs font-bold ${
+                    assignMsg.startsWith("✅")
+                      ? "bg-emerald-500/10 border border-emerald-500/20 text-emerald-400"
+                      : "bg-rose-500/10 border border-rose-500/20 text-rose-400"
+                  }`}
+                >
                   {assignMsg}
                 </div>
               )}
@@ -339,7 +379,10 @@ export default function AdminProjects() {
               <div className="pt-2 flex justify-end space-x-3">
                 <button
                   type="button"
-                  onClick={() => { setAssignModal(null); setAssignMsg(""); }}
+                  onClick={() => {
+                    setAssignModal(null);
+                    setAssignMsg("");
+                  }}
                   className="px-4 py-2 rounded-2xl border border-border text-xs font-bold text-muted-foreground"
                 >
                   Cancel
@@ -363,7 +406,9 @@ export default function AdminProjects() {
         <div className="fixed inset-0 bg-background/80 backdrop-blur-sm flex items-center justify-center p-4 z-50">
           <div className="bg-card border border-border rounded-3xl w-full max-w-md p-6 space-y-5 shadow-2xl">
             <div className="flex items-center justify-between border-b border-border pb-3">
-              <h3 className="text-base font-bold text-foreground font-display">Create New Repository</h3>
+              <h3 className="text-base font-bold text-foreground font-display">
+                Create New Repository
+              </h3>
               <button
                 onClick={() => setShowAddModal(false)}
                 className="text-xs font-bold text-muted-foreground hover:text-foreground"
@@ -374,7 +419,9 @@ export default function AdminProjects() {
 
             <form onSubmit={handleCreateProject} className="space-y-4">
               <div>
-                <label className="text-xs font-bold text-muted-foreground mb-1 block">Project / Repository Name</label>
+                <label className="text-xs font-bold text-muted-foreground mb-1 block">
+                  Project / Repository Name
+                </label>
                 <input
                   type="text"
                   required
@@ -386,7 +433,9 @@ export default function AdminProjects() {
               </div>
 
               <div>
-                <label className="text-xs font-bold text-muted-foreground mb-1 block">Description</label>
+                <label className="text-xs font-bold text-muted-foreground mb-1 block">
+                  Description
+                </label>
                 <textarea
                   rows={3}
                   placeholder="Short repository summary..."
@@ -397,7 +446,9 @@ export default function AdminProjects() {
               </div>
 
               <div>
-                <label className="text-xs font-bold text-muted-foreground mb-1 block">Category Tag</label>
+                <label className="text-xs font-bold text-muted-foreground mb-1 block">
+                  Category Tag
+                </label>
                 <select
                   value={tag}
                   onChange={(e) => setTag(e.target.value)}

@@ -1,12 +1,6 @@
 import React, { useState } from "react";
-import {
-  Alert,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { Alert, ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
+import { Text } from "../../components/AppText";
 import { Ionicons } from "@expo/vector-icons";
 import GlassCard from "../../components/GlassCard";
 import { darkColors, lightColors, theme, useThemeMode } from "../../theme";
@@ -58,7 +52,7 @@ export default function StudentGroupsScreen({ navigation }) {
         {/* ACTIVE SQUADS BANNER */}
         <GlassCard elevated style={styles.activeCard}>
           <View style={styles.activeCardHeader}>
-            <View>
+            <View style={{ flex: 1, marginRight: 10 }}>
               <Text style={[styles.activeTitle, { color: colors.foreground }]}>
                 Your Active Squads ({activeSquads.length})
               </Text>
@@ -71,7 +65,7 @@ export default function StudentGroupsScreen({ navigation }) {
               onPress={() => navigation.navigate("ChatTab")}
             >
               <Ionicons name="chatbubbles" size={14} color="#000000" />
-              <Text style={styles.chatShortcutText}>Open Chat →</Text>
+              <Text style={styles.chatShortcutText}>Chat</Text>
             </TouchableOpacity>
           </View>
 

@@ -18,7 +18,13 @@ import {
   CheckCircle2,
   UserCheck,
 } from "lucide-react";
-import { fetchProjects, fetchIssues, deleteProject, fetchUsersApi, fetchCourses } from "@/lib/workspace";
+import {
+  fetchProjects,
+  fetchIssues,
+  deleteProject,
+  fetchUsersApi,
+  fetchCourses,
+} from "@/lib/workspace";
 
 export default function AdminOverview({ setActiveTab }) {
   const [projects, setProjects] = useState([]);
@@ -52,6 +58,7 @@ export default function AdminOverview({ setActiveTab }) {
   }, []);
 
   const handleDeleteProject = async (id) => {
+    if (!window.confirm("Delete this project? This cannot be undone.")) return;
     await deleteProject(id);
     setProjects(projects.filter((p) => p.id !== id));
   };
@@ -60,12 +67,18 @@ export default function AdminOverview({ setActiveTab }) {
   const criticalIssues = issues.filter(
     (i) =>
       (i.priority || "").toLowerCase() === "critical" ||
-      (i.priority || "").toLowerCase() === "high"
+      (i.priority || "").toLowerCase() === "high",
   );
 
-  const studentCount = users.filter((u) => (u.role || "").toLowerCase() === "student").length;
-  const mentorCount = users.filter((u) => (u.role || "").toLowerCase() === "mentor").length;
-  const adminCount = users.filter((u) => (u.role || "").toLowerCase() === "admin").length;
+  const studentCount = users.filter(
+    (u) => (u.role || "").toLowerCase() === "student",
+  ).length;
+  const mentorCount = users.filter(
+    (u) => (u.role || "").toLowerCase() === "mentor",
+  ).length;
+  const adminCount = users.filter(
+    (u) => (u.role || "").toLowerCase() === "admin",
+  ).length;
 
   return (
     <div className="space-y-6">
@@ -76,7 +89,8 @@ export default function AdminOverview({ setActiveTab }) {
             BuildVerse System Overview
           </h1>
           <p className="text-xs text-muted-foreground mt-1">
-            Real-time live telemetry synced directly with MongoDB collections, Docker microservices, and user modules.
+            Real-time live telemetry synced directly with MongoDB collections,
+            Docker microservices, and user modules.
           </p>
         </div>
 
@@ -85,7 +99,9 @@ export default function AdminOverview({ setActiveTab }) {
             onClick={loadData}
             className="flex items-center space-x-2 px-4 py-2.5 rounded-2xl bg-surface-elevated border border-border text-foreground text-xs font-bold hover:border-primary/50 transition-colors shadow-sm"
           >
-            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin text-primary" : ""}`} />
+            <RefreshCw
+              className={`w-4 h-4 ${loading ? "animate-spin text-primary" : ""}`}
+            />
             <span>Sync MongoDB Telemetry</span>
           </button>
 
@@ -107,19 +123,24 @@ export default function AdminOverview({ setActiveTab }) {
           className="p-5 rounded-3xl bg-card border border-border relative overflow-hidden group shadow-lg cursor-pointer hover:border-primary/50 transition-all"
         >
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground">Total Users</span>
+            <span className="text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground">
+              Total Users
+            </span>
             <div className="p-2 rounded-2xl bg-primary/10 text-primary border border-primary/20">
               <Users className="w-4 h-4" />
             </div>
           </div>
           <div className="mt-3 flex items-baseline justify-between">
-            <span className="text-3xl font-black text-foreground font-display">{users.length}</span>
+            <span className="text-3xl font-black text-foreground font-display">
+              {users.length}
+            </span>
             <span className="text-xs font-bold text-emerald-400 flex items-center">
               <TrendingUp className="w-3.5 h-3.5 mr-1" /> Live
             </span>
           </div>
           <p className="text-[11px] text-muted-foreground mt-2">
-            {studentCount} Students · {mentorCount} Mentors · {adminCount} Admins
+            {studentCount} Students · {mentorCount} Mentors · {adminCount}{" "}
+            Admins
           </p>
         </div>
 
@@ -129,18 +150,24 @@ export default function AdminOverview({ setActiveTab }) {
           className="p-5 rounded-3xl bg-card border border-border relative overflow-hidden group shadow-lg cursor-pointer hover:border-primary/50 transition-all"
         >
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground">Repositories</span>
+            <span className="text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground">
+              Repositories
+            </span>
             <div className="p-2 rounded-2xl bg-primary/10 text-primary border border-primary/20">
               <FolderGit2 className="w-4 h-4" />
             </div>
           </div>
           <div className="mt-3 flex items-baseline justify-between">
-            <span className="text-3xl font-black text-foreground font-display">{projects.length}</span>
+            <span className="text-3xl font-black text-foreground font-display">
+              {projects.length}
+            </span>
             <span className="text-xs font-bold text-emerald-400 flex items-center">
               <TrendingUp className="w-3.5 h-3.5 mr-1" /> Synced
             </span>
           </div>
-          <p className="text-[11px] text-muted-foreground mt-2">MongoDB project repositories</p>
+          <p className="text-[11px] text-muted-foreground mt-2">
+            MongoDB project repositories
+          </p>
         </div>
 
         {/* OPEN TICKETS CARD */}
@@ -149,16 +176,24 @@ export default function AdminOverview({ setActiveTab }) {
           className="p-5 rounded-3xl bg-card border border-border relative overflow-hidden group shadow-lg cursor-pointer hover:border-primary/50 transition-all"
         >
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground">Sprint Tickets</span>
+            <span className="text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground">
+              Sprint Tickets
+            </span>
             <div className="p-2 rounded-2xl bg-rose-500/10 text-rose-400 border border-rose-500/20">
               <Bug className="w-4 h-4" />
             </div>
           </div>
           <div className="mt-3 flex items-baseline justify-between">
-            <span className="text-3xl font-black text-foreground font-display">{openIssues.length}</span>
-            <span className="text-xs font-bold text-primary">{criticalIssues.length} High Priority</span>
+            <span className="text-3xl font-black text-foreground font-display">
+              {openIssues.length}
+            </span>
+            <span className="text-xs font-bold text-primary">
+              {criticalIssues.length} High Priority
+            </span>
           </div>
-          <p className="text-[11px] text-muted-foreground mt-2">Jira backlog & Kanban tickets</p>
+          <p className="text-[11px] text-muted-foreground mt-2">
+            Jira backlog & Kanban tickets
+          </p>
         </div>
 
         {/* CURRICULUM COURSES CARD */}
@@ -167,18 +202,41 @@ export default function AdminOverview({ setActiveTab }) {
           className="p-5 rounded-3xl bg-card border border-border relative overflow-hidden group shadow-lg cursor-pointer hover:border-primary/50 transition-all"
         >
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground">Academy Masterclasses</span>
+            <span className="text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground">
+              Academy Masterclasses
+            </span>
             <div className="p-2 rounded-2xl bg-amber-500/10 text-amber-400 border border-amber-500/20">
               <GraduationCap className="w-4 h-4" />
             </div>
           </div>
           <div className="mt-3 flex items-baseline justify-between">
-            <span className="text-3xl font-black text-foreground font-display">{courses.length}</span>
+            <span className="text-3xl font-black text-foreground font-display">
+              {courses.length}
+            </span>
             <span className="text-xs font-bold text-amber-400">
-              {courses.filter((c) => (typeof c.mentor === "string" ? c.mentor : c.mentor?.name || "").toLowerCase().includes("mentor") || (typeof c.mentor === "string" ? c.mentor : c.mentor?.name || "").toLowerCase().includes("elena")).length} by Mentors
+              {
+                courses.filter(
+                  (c) =>
+                    (typeof c.mentor === "string"
+                      ? c.mentor
+                      : c.mentor?.name || ""
+                    )
+                      .toLowerCase()
+                      .includes("mentor") ||
+                    (typeof c.mentor === "string"
+                      ? c.mentor
+                      : c.mentor?.name || ""
+                    )
+                      .toLowerCase()
+                      .includes("elena"),
+                ).length
+              }{" "}
+              by Mentors
             </span>
           </div>
-          <p className="text-[11px] text-muted-foreground mt-2">Curriculums & Mentor Video Masterclasses</p>
+          <p className="text-[11px] text-muted-foreground mt-2">
+            Curriculums & Mentor Video Masterclasses
+          </p>
         </div>
       </div>
 
@@ -191,7 +249,9 @@ export default function AdminOverview({ setActiveTab }) {
               <span>Registered Users Telemetry ({users.length})</span>
             </h2>
             <p className="text-xs text-muted-foreground">
-              Direct live sync from MongoDB <code className="text-primary font-mono text-[11px]">users</code> collection.
+              Direct live sync from MongoDB{" "}
+              <code className="text-primary font-mono text-[11px]">users</code>{" "}
+              collection.
             </p>
           </div>
           <button
@@ -206,7 +266,9 @@ export default function AdminOverview({ setActiveTab }) {
         {users.length === 0 ? (
           <div className="p-8 rounded-2xl border border-dashed border-border text-center space-y-3">
             <Users className="w-8 h-8 text-muted-foreground mx-auto opacity-50" />
-            <p className="text-xs text-muted-foreground">No users registered in MongoDB yet.</p>
+            <p className="text-xs text-muted-foreground">
+              No users registered in MongoDB yet.
+            </p>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -216,8 +278,8 @@ export default function AdminOverview({ setActiveTab }) {
                 roleLower === "admin"
                   ? "bg-rose-500/10 text-rose-400 border-rose-500/30"
                   : roleLower === "mentor"
-                  ? "bg-amber-500/10 text-amber-400 border-amber-500/30"
-                  : "bg-primary/10 text-primary border-primary/30";
+                    ? "bg-amber-500/10 text-amber-400 border-amber-500/30"
+                    : "bg-primary/10 text-primary border-primary/30";
 
               return (
                 <div
@@ -226,16 +288,25 @@ export default function AdminOverview({ setActiveTab }) {
                 >
                   <div className="flex items-center space-x-3 min-w-0">
                     <img
-                      src={u.avatar || `https://api.dicebear.com/7.x/bottts/svg?seed=${u.email}`}
+                      src={
+                        u.avatar ||
+                        `https://api.dicebear.com/7.x/bottts/svg?seed=${u.email}`
+                      }
                       alt={u.name}
                       className="w-9 h-9 rounded-full bg-border object-cover shrink-0"
                     />
                     <div className="min-w-0">
-                      <p className="text-xs font-bold text-foreground truncate">{u.name}</p>
-                      <p className="text-[10px] text-muted-foreground truncate">{u.email}</p>
+                      <p className="text-xs font-bold text-foreground truncate">
+                        {u.name}
+                      </p>
+                      <p className="text-[10px] text-muted-foreground truncate">
+                        {u.email}
+                      </p>
                     </div>
                   </div>
-                  <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full border shrink-0 ${badgeBg}`}>
+                  <span
+                    className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full border shrink-0 ${badgeBg}`}
+                  >
                     {u.role}
                   </span>
                 </div>
@@ -268,9 +339,12 @@ export default function AdminOverview({ setActiveTab }) {
         {projects.length === 0 ? (
           <div className="p-8 rounded-2xl border border-dashed border-border text-center space-y-3">
             <FolderGit2 className="w-8 h-8 text-primary mx-auto opacity-70" />
-            <h3 className="text-sm font-bold text-foreground">No Repositories Found in Database</h3>
+            <h3 className="text-sm font-bold text-foreground">
+              No Repositories Found in Database
+            </h3>
             <p className="text-xs text-muted-foreground max-w-sm mx-auto">
-              No projects have been initialized yet. When students or mentors push repositories, they will stream here live.
+              No projects have been initialized yet. When students or mentors
+              push repositories, they will stream here live.
             </p>
             <button
               onClick={() => setActiveTab && setActiveTab("projects")}
@@ -294,7 +368,10 @@ export default function AdminOverview({ setActiveTab }) {
               </thead>
               <tbody className="divide-y divide-border">
                 {projects.map((p) => (
-                  <tr key={p.id} className="hover:bg-surface-elevated/50 transition-colors">
+                  <tr
+                    key={p.id}
+                    className="hover:bg-surface-elevated/50 transition-colors"
+                  >
                     <td className="px-4 py-3 font-bold text-foreground flex items-center space-x-2">
                       <FolderGit2 className="w-4 h-4 text-primary shrink-0" />
                       <span className="truncate max-w-xs">{p.name}</span>
@@ -318,7 +395,9 @@ export default function AdminOverview({ setActiveTab }) {
                             style={{ width: `${p.progress || 0}%` }}
                           />
                         </div>
-                        <span className="text-[10px] font-mono text-foreground font-bold">{p.progress || 0}%</span>
+                        <span className="text-[10px] font-mono text-foreground font-bold">
+                          {p.progress || 0}%
+                        </span>
                       </div>
                     </td>
                     <td className="px-4 py-3 text-right">
@@ -348,35 +427,53 @@ export default function AdminOverview({ setActiveTab }) {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="p-4 rounded-2xl bg-surface-elevated/70 border border-border space-y-2">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-foreground">MongoDB Server</span>
+              <span className="text-xs font-bold text-foreground">
+                MongoDB Server
+              </span>
               <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
                 CONNECTED
               </span>
             </div>
-            <p className="text-[11px] text-muted-foreground font-mono">127.0.0.1:27017 / buildverse</p>
-            <p className="text-[10px] text-emerald-400 font-semibold">Native Mongoose v8.3.1 Active</p>
+            <p className="text-[11px] text-muted-foreground font-mono">
+              127.0.0.1:27017 / buildverse
+            </p>
+            <p className="text-[10px] text-emerald-400 font-semibold">
+              Native Mongoose v8.3.1 Active
+            </p>
           </div>
 
           <div className="p-4 rounded-2xl bg-surface-elevated/70 border border-border space-y-2">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-foreground">Redis Cache & Queue</span>
+              <span className="text-xs font-bold text-foreground">
+                Redis Cache & Queue
+              </span>
               <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/30">
                 IN-MEMORY MODE
               </span>
             </div>
-            <p className="text-[11px] text-muted-foreground font-mono">Port 6379 / Safe Fallback</p>
-            <p className="text-[10px] text-muted-foreground">Automatic BullMQ Memory Driver</p>
+            <p className="text-[11px] text-muted-foreground font-mono">
+              Port 6379 / Safe Fallback
+            </p>
+            <p className="text-[10px] text-muted-foreground">
+              Automatic BullMQ Memory Driver
+            </p>
           </div>
 
           <div className="p-4 rounded-2xl bg-surface-elevated/70 border border-border space-y-2">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-foreground">Kafka Event Bus</span>
+              <span className="text-xs font-bold text-foreground">
+                Kafka Event Bus
+              </span>
               <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
                 FAST-FAIL ZERO LAG
               </span>
             </div>
-            <p className="text-[11px] text-muted-foreground font-mono">localhost:9092 / 0 retries</p>
-            <p className="text-[10px] text-emerald-400 font-semibold">&lt;15ms Request Execution</p>
+            <p className="text-[11px] text-muted-foreground font-mono">
+              localhost:9092 / 0 retries
+            </p>
+            <p className="text-[10px] text-emerald-400 font-semibold">
+              &lt;15ms Request Execution
+            </p>
           </div>
         </div>
       </div>

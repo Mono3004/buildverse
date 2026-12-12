@@ -1,3 +1,14 @@
+import {
+  DEMO_COURSES,
+  DEMO_ENROLLED,
+  DEMO_ISSUES,
+  DEMO_LEADERBOARD,
+  DEMO_MENTEES,
+  DEMO_PROJECTS,
+  DEMO_REVIEWS,
+  DEMO_USERS,
+} from "@/lib/demoData";
+
 const API_BASE = "http://localhost:5000/api/v1";
 
 const LOCAL_STORAGE_PROJECTS_KEY = "buildverse_custom_projects";
@@ -10,7 +21,7 @@ function getLocalProjects() {
   if (typeof window === "undefined") return [];
   try {
     const raw = localStorage.getItem(LOCAL_STORAGE_PROJECTS_KEY);
-    return raw ? JSON.parse(raw) : [];
+    return raw ? JSON.parse(raw) : DEMO_PROJECTS;
   } catch {
     return [];
   }
@@ -29,7 +40,7 @@ function getLocalIssues() {
   if (typeof window === "undefined") return [];
   try {
     const raw = localStorage.getItem(LOCAL_STORAGE_ISSUES_KEY);
-    return raw ? JSON.parse(raw) : [];
+    return raw ? JSON.parse(raw) : DEMO_ISSUES;
   } catch {
     return [];
   }
@@ -48,7 +59,7 @@ function getLocalCourses() {
   if (typeof window === "undefined") return [];
   try {
     const raw = localStorage.getItem(LOCAL_STORAGE_COURSES_KEY);
-    return raw ? JSON.parse(raw) : [];
+    return raw ? JSON.parse(raw) : DEMO_COURSES;
   } catch {
     return [];
   }
@@ -67,7 +78,7 @@ function getEnrolledIds() {
   if (typeof window === "undefined") return [];
   try {
     const raw = localStorage.getItem(LOCAL_STORAGE_ENROLLED_KEY);
-    return raw ? JSON.parse(raw) : [];
+    return raw ? JSON.parse(raw) : DEMO_ENROLLED;
   } catch {
     return [];
   }
@@ -82,12 +93,49 @@ function saveEnrolledIds(ids) {
   }
 }
 
+// Users and reviews have no offline store of their own: keep one, seeded
+// with demo data, so the admin and mentor consoles still work offline.
+function readStore(key, seed) {
+  if (typeof window === "undefined") return seed;
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : seed;
+  } catch {
+    return seed;
+  }
+}
+
+function writeStore(key, list) {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(key, JSON.stringify(list));
+  } catch {
+    /* storage unavailable */
+  }
+}
+
+const USERS_KEY = "buildverse_users";
+const REVIEWS_KEY = "buildverse_reviews";
+
+function patchLocalReview(id, patch) {
+  let updated = null;
+  const list = readStore(REVIEWS_KEY, DEMO_REVIEWS).map((r) => {
+    if ((r.id || r._id) !== id) return r;
+    updated = { ...r, ...(typeof patch === "function" ? patch(r) : patch) };
+    return updated;
+  });
+  writeStore(REVIEWS_KEY, list);
+  return updated;
+}
+
 // PROJECTS CRUD (CONNECTED TO MONGODB)
 export async function fetchProjects(_userId) {
   try {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 1200);
-    const res = await fetch(`${API_BASE}/projects`, { signal: controller.signal });
+    const res = await fetch(`${API_BASE}/projects`, {
+      signal: controller.signal,
+    });
     clearTimeout(timeoutId);
     if (res.ok) {
       const json = await res.json();
@@ -157,7 +205,10 @@ export async function createProject(_userId, input) {
   }
 
   const currentLocal = getLocalProjects();
-  const updatedLocal = [createdProject, ...currentLocal.filter((p) => p.id !== createdProject?.id)];
+  const updatedLocal = [
+    createdProject,
+    ...currentLocal.filter((p) => p.id !== createdProject?.id),
+  ];
   saveLocalProjects(updatedLocal);
 
   return createdProject;
@@ -187,7 +238,10 @@ export async function deleteProject(id) {
   try {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 1200);
-    await fetch(`${API_BASE}/projects/${id}`, { method: "DELETE", signal: controller.signal });
+    await fetch(`${API_BASE}/projects/${id}`, {
+      method: "DELETE",
+      signal: controller.signal,
+    });
     clearTimeout(timeoutId);
   } catch {
     /* Silent fallback */
@@ -203,7 +257,9 @@ export async function fetchIssues(_userId) {
   try {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 1200);
-    const res = await fetch(`${API_BASE}/issues`, { signal: controller.signal });
+    const res = await fetch(`${API_BASE}/issues`, {
+      signal: controller.signal,
+    });
     clearTimeout(timeoutId);
     if (res.ok) {
       const json = await res.json();
@@ -305,7 +361,14 @@ export async function updateIssueStatus(id, nextStatus) {
 
   const current = getLocalIssues();
   const updated = current.map((i) =>
-    i.id === id ? { ...i, status: nextStatus, resolved: isDone, resolved_at: isDone ? new Date().toISOString() : null } : i
+    i.id === id
+      ? {
+          ...i,
+          status: nextStatus,
+          resolved: isDone,
+          resolved_at: isDone ? new Date().toISOString() : null,
+        }
+      : i,
   );
   saveLocalIssues(updated);
 }
@@ -314,7 +377,10 @@ export async function setIssueResolved(id, resolved) {
   try {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 1200);
-    await fetch(`${API_BASE}/issues/${id}/toggle`, { method: "PATCH", signal: controller.signal });
+    await fetch(`${API_BASE}/issues/${id}/toggle`, {
+      method: "PATCH",
+      signal: controller.signal,
+    });
     clearTimeout(timeoutId);
   } catch {
     /* Silent fallback */
@@ -329,7 +395,7 @@ export async function setIssueResolved(id, resolved) {
           status: resolved ? "done" : "todo",
           resolved_at: resolved ? new Date().toISOString() : null,
         }
-      : i
+      : i,
   );
   saveLocalIssues(updated);
 
@@ -340,7 +406,10 @@ export async function deleteIssue(id) {
   try {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 1200);
-    await fetch(`${API_BASE}/issues/${id}`, { method: "DELETE", signal: controller.signal });
+    await fetch(`${API_BASE}/issues/${id}`, {
+      method: "DELETE",
+      signal: controller.signal,
+    });
     clearTimeout(timeoutId);
   } catch {
     /* Silent fallback */
@@ -355,11 +424,17 @@ export async function fetchCourses() {
   try {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 3500);
-    const res = await fetch(`${API_BASE}/courses`, { signal: controller.signal });
+    const res = await fetch(`${API_BASE}/courses`, {
+      signal: controller.signal,
+    });
     clearTimeout(timeoutId);
     if (res.ok) {
       const json = await res.json();
-      const rawList = Array.isArray(json.data) ? json.data : (Array.isArray(json) ? json : null);
+      const rawList = Array.isArray(json.data)
+        ? json.data
+        : Array.isArray(json)
+          ? json
+          : null;
       if (rawList && rawList.length > 0) {
         const enrolledIds = getEnrolledIds();
         const mapped = rawList.map((c) => ({
@@ -383,7 +458,11 @@ export async function fetchCourses() {
     /* Fallback */
   }
 
-  return getLocalCourses();
+  const enrolledIds = getEnrolledIds();
+  return getLocalCourses().map((c) => ({
+    ...c,
+    isEnrolled: enrolledIds.includes(c.id),
+  }));
 }
 
 export async function fetchEnrolledCourses() {
@@ -394,7 +473,9 @@ export async function fetchEnrolledCourses() {
 export async function toggleCourseEnrollment(courseId) {
   const currentEnrolled = getEnrolledIds();
   const exists = currentEnrolled.includes(courseId);
-  const updatedEnrolled = exists ? currentEnrolled.filter((id) => id !== courseId) : [...currentEnrolled, courseId];
+  const updatedEnrolled = exists
+    ? currentEnrolled.filter((id) => id !== courseId)
+    : [...currentEnrolled, courseId];
   saveEnrolledIds(updatedEnrolled);
   return fetchCourses();
 }
@@ -402,7 +483,8 @@ export async function toggleCourseEnrollment(courseId) {
 export async function createCourse(input) {
   let created = null;
   const slug = input.title.toLowerCase().replace(/\s+/g, "-");
-  const defaultVideo = input.videoUrl || "https://www.youtube.com/embed/g2nMKzhkvxA";
+  const defaultVideo =
+    input.videoUrl || "https://www.youtube.com/embed/g2nMKzhkvxA";
 
   const newCourse = {
     title: input.title,
@@ -413,8 +495,18 @@ export async function createCourse(input) {
     mentor: input.mentor || "Elias Thorne",
     videoUrl: defaultVideo,
     lessons: [
-      { title: "01. Architecture Overview & Core Setup", duration: "15:00", videoUrl: defaultVideo, completed: false },
-      { title: "02. Advanced Implementation & Deployment", duration: "20:00", videoUrl: defaultVideo, completed: false },
+      {
+        title: "01. Architecture Overview & Core Setup",
+        duration: "15:00",
+        videoUrl: defaultVideo,
+        completed: false,
+      },
+      {
+        title: "02. Advanced Implementation & Deployment",
+        duration: "20:00",
+        videoUrl: defaultVideo,
+        completed: false,
+      },
     ],
     certificateEarned: false,
   };
@@ -465,8 +557,12 @@ export async function toggleLessonCompleted(courseId, lessonId) {
   let targetCourse = null;
   const updatedCourses = current.map((c) => {
     if (c.id === courseId) {
-      const updatedLessons = (c.lessons || []).map((l) => (l.id === lessonId ? { ...l, completed: !l.completed } : l));
-      const allDone = updatedLessons.length > 0 && updatedLessons.every((l) => l.completed);
+      // Lessons created offline have no id: callers pass the index instead.
+      const updatedLessons = (c.lessons || []).map((l, idx) =>
+        (l.id ?? idx) === lessonId ? { ...l, completed: !l.completed } : l,
+      );
+      const allDone =
+        updatedLessons.length > 0 && updatedLessons.every((l) => l.completed);
       targetCourse = {
         ...c,
         lessons: updatedLessons,
@@ -485,7 +581,10 @@ export async function deleteCourse(id) {
   try {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 1200);
-    await fetch(`${API_BASE}/courses/${id}`, { method: "DELETE", signal: controller.signal });
+    await fetch(`${API_BASE}/courses/${id}`, {
+      method: "DELETE",
+      signal: controller.signal,
+    });
     clearTimeout(timeoutId);
   } catch {
     /* Silent fallback */
@@ -500,7 +599,8 @@ export async function fetchUsersApi(role = "all") {
   try {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 1200);
-    const url = role === "all" ? `${API_BASE}/users` : `${API_BASE}/users?role=${role}`;
+    const url =
+      role === "all" ? `${API_BASE}/users` : `${API_BASE}/users?role=${role}`;
     const res = await fetch(url, { signal: controller.signal });
     clearTimeout(timeoutId);
     if (res.ok) {
@@ -512,7 +612,8 @@ export async function fetchUsersApi(role = "all") {
   } catch {
     /* Fallback */
   }
-  return [];
+  const local = readStore(USERS_KEY, DEMO_USERS);
+  return role === "all" ? local : local.filter((u) => u.role === role);
 }
 
 export async function createUserApi(payload) {
@@ -529,7 +630,11 @@ export async function createUserApi(payload) {
   } catch {
     /* Fallback */
   }
-  return null;
+  const { password: _password, ...safe } = payload;
+  const id = `u_${Date.now()}`;
+  const created = { ...safe, id, _id: id, createdAt: new Date().toISOString() };
+  writeStore(USERS_KEY, [created, ...readStore(USERS_KEY, DEMO_USERS)]);
+  return created;
 }
 
 export async function updateUserRoleApi(id, role) {
@@ -546,7 +651,12 @@ export async function updateUserRoleApi(id, role) {
   } catch {
     /* Fallback */
   }
-  return null;
+  let updated = null;
+  const list = readStore(USERS_KEY, DEMO_USERS).map((u) =>
+    (u.id || u._id) === id ? (updated = { ...u, role }) : u,
+  );
+  writeStore(USERS_KEY, list);
+  return updated;
 }
 
 export async function deleteUserApi(id) {
@@ -554,7 +664,12 @@ export async function deleteUserApi(id) {
     const res = await fetch(`${API_BASE}/users/${id}`, { method: "DELETE" });
     return res.ok;
   } catch {
-    return false;
+    const list = readStore(USERS_KEY, DEMO_USERS);
+    writeStore(
+      USERS_KEY,
+      list.filter((u) => (u.id || u._id) !== id),
+    );
+    return true;
   }
 }
 
@@ -568,15 +683,20 @@ export async function fetchMentorMentees() {
   } catch {
     /* Fallback */
   }
-  return [];
+  return DEMO_MENTEES;
 }
 
 export async function fetchMentorReviews(userId) {
   try {
     const params = userId ? `?userId=${encodeURIComponent(userId)}` : "";
-    const token = typeof window !== "undefined" ? localStorage.getItem("nexus_auth_token") : null;
+    const token =
+      typeof window !== "undefined"
+        ? localStorage.getItem("nexus_auth_token")
+        : null;
     const headers = token ? { Authorization: `Bearer ${token}` } : {};
-    const res = await fetch(`${API_BASE}/mentorship/reviews${params}`, { headers });
+    const res = await fetch(`${API_BASE}/mentorship/reviews${params}`, {
+      headers,
+    });
     if (res.ok) {
       const json = await res.json();
       if (json.success && Array.isArray(json.data)) return json.data;
@@ -584,7 +704,7 @@ export async function fetchMentorReviews(userId) {
   } catch {
     /* Fallback */
   }
-  return [];
+  return readStore(REVIEWS_KEY, DEMO_REVIEWS);
 }
 
 export async function createMentorReview(payload) {
@@ -601,7 +721,19 @@ export async function createMentorReview(payload) {
   } catch {
     /* Fallback */
   }
-  return null;
+  const id = `r_${Date.now()}`;
+  const created = {
+    status: "Pending",
+    rating: 0,
+    gitPoints: 0,
+    comments: [],
+    ...payload,
+    id,
+    _id: id,
+    createdAt: new Date().toISOString(),
+  };
+  writeStore(REVIEWS_KEY, [created, ...readStore(REVIEWS_KEY, DEMO_REVIEWS)]);
+  return created;
 }
 
 export async function approveMentorReview(id) {
@@ -618,7 +750,7 @@ export async function approveMentorReview(id) {
   } catch {
     /* Fallback */
   }
-  return null;
+  return patchLocalReview(id, { status: "Approved" });
 }
 
 export async function updateMentorReviewStatus(id, status) {
@@ -635,7 +767,7 @@ export async function updateMentorReviewStatus(id, status) {
   } catch {
     /* Fallback */
   }
-  return null;
+  return patchLocalReview(id, { status });
 }
 
 export async function setMentorReviewQuery(id, query) {
@@ -652,10 +784,13 @@ export async function setMentorReviewQuery(id, query) {
   } catch {
     /* Fallback */
   }
-  return null;
+  return patchLocalReview(id, { query });
 }
 
-export async function addMentorReviewComment(id, { author, text, isMentor = true }) {
+export async function addMentorReviewComment(
+  id,
+  { author, text, isMentor = true },
+) {
   try {
     const res = await fetch(`${API_BASE}/mentorship/reviews/${id}/comments`, {
       method: "POST",
@@ -669,7 +804,12 @@ export async function addMentorReviewComment(id, { author, text, isMentor = true
   } catch {
     /* Fallback */
   }
-  return null;
+  return patchLocalReview(id, (r) => ({
+    comments: [
+      ...(r.comments || []),
+      { author, text, isMentor, createdAt: new Date().toISOString() },
+    ],
+  }));
 }
 
 export async function rateMentorReview(id, rating) {
@@ -686,7 +826,10 @@ export async function rateMentorReview(id, rating) {
   } catch {
     /* Fallback */
   }
-  return null;
+  return patchLocalReview(id, (r) => ({
+    rating,
+    gitPoints: (r.gitPoints || 0) + rating * 20,
+  }));
 }
 
 // USER PROFILE & LEADERBOARD (MONGODB)
@@ -744,9 +887,8 @@ export async function fetchLeaderboard() {
   } catch {
     /* Fallback */
   }
-  return [];
+  return DEMO_LEADERBOARD;
 }
-
 
 // GROUP MEMBERSHIPS (MongoDB-backed with localStorage fallback)
 const LOCAL_STORAGE_MEMBERSHIPS_KEY = "buildverse_group_memberships";
@@ -754,7 +896,9 @@ const LOCAL_STORAGE_MEMBERSHIPS_KEY = "buildverse_group_memberships";
 function getLocalMemberships(userId) {
   if (typeof window === "undefined") return [];
   try {
-    const raw = localStorage.getItem(`${LOCAL_STORAGE_MEMBERSHIPS_KEY}_${userId || "guest"}`);
+    const raw = localStorage.getItem(
+      `${LOCAL_STORAGE_MEMBERSHIPS_KEY}_${userId || "guest"}`,
+    );
     return raw ? JSON.parse(raw) : [];
   } catch {
     return [];
@@ -764,7 +908,10 @@ function getLocalMemberships(userId) {
 function saveLocalMemberships(userId, list) {
   if (typeof window === "undefined") return;
   try {
-    localStorage.setItem(`${LOCAL_STORAGE_MEMBERSHIPS_KEY}_${userId || "guest"}`, JSON.stringify(list));
+    localStorage.setItem(
+      `${LOCAL_STORAGE_MEMBERSHIPS_KEY}_${userId || "guest"}`,
+      JSON.stringify(list),
+    );
   } catch {
     /* fallback */
   }
@@ -823,7 +970,9 @@ export async function joinGroup(userId, groupKey, groupName) {
 
 export async function leaveGroup(userId, groupKey) {
   const current = getLocalMemberships(userId);
-  const updated = current.filter((m) => m.group_key !== groupKey && m.group_name !== groupKey);
+  const updated = current.filter(
+    (m) => m.group_key !== groupKey && m.group_name !== groupKey,
+  );
   saveLocalMemberships(userId, updated);
   try {
     await fetch(`${API_BASE}/groups/leave`, {
@@ -853,11 +1002,16 @@ export function saveCustomChannels(list) {
   if (typeof window === "undefined") return;
   try {
     localStorage.setItem(LOCAL_STORAGE_CHANNELS_KEY, JSON.stringify(list));
-  } catch {}
+  } catch {
+    /* storage unavailable */
+  }
 }
 
 export function createCustomChannel(name) {
-  const clean = name.trim().toLowerCase().replace(/[^a-z0-9-_]/g, "-");
+  const clean = name
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9-_]/g, "-");
   if (!clean) return null;
   const list = getCustomChannels();
   if (!list.includes(clean)) {
@@ -883,6 +1037,5 @@ export async function fetchWorkspaceUsers() {
   } catch {
     /* fallback */
   }
-  return [];
+  return readStore(USERS_KEY, DEMO_USERS);
 }
-

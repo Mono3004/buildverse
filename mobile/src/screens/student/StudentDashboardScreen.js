@@ -1,18 +1,11 @@
 import React, { useState, useEffect } from "react";
-import {
-  Image,
-  Linking,
-  Modal,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { Image, Linking, Modal, ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
+import { Text } from "../../components/AppText";
 import { Ionicons } from "@expo/vector-icons";
 import GlassCard from "../../components/GlassCard";
 import CustomButton from "../../components/CustomButton";
 import CertificateModal from "../../components/CertificateModal";
+import GuideCard from "../../components/GuideCard";
 import { getCourses, fetchCourses, getReviews, fetchReviews } from "../../lib/workspaceData";
 import { darkColors, lightColors, theme, useThemeMode } from "../../theme";
 
@@ -82,11 +75,15 @@ export default function StudentDashboardScreen({ navigation }) {
     { label: "Active Projects", value: "2", icon: "folder-open" },
     { label: "Issues Resolved", value: "14", icon: "checkmark-done-circle" },
     { label: "Masterclasses", value: "3", icon: "school" },
-    { label: "Cumulative GPA", value: "3.92", icon: "ribbon" },
+    { label: "Course Average", value: "3.92", icon: "ribbon" },
   ];
 
-  const completedCourse = courses.find((c) => c.progress === 100) || courses[0];
-  const inProgressCourse = courses.find((c) => c.progress < 100) || courses[1];
+  const withPct = courses.map((c) => ({
+    ...c,
+    progress: c.progress ?? (c.lessons?.length ? Math.round((100 * c.lessons.filter((l) => l.completed).length) / c.lessons.length) : 0),
+  }));
+  const completedCourse = withPct.find((c) => c.progress === 100) || withPct[0];
+  const inProgressCourse = withPct.find((c) => c.progress < 100) || withPct[1];
 
   const handleOpenVideo = (videoUrl) => {
     if (videoUrl) {
@@ -114,7 +111,18 @@ export default function StudentDashboardScreen({ navigation }) {
           />
         </View>
 
-        {/* 4 WORKSPACE TELEMETRY BENTO CARDS */}
+        <GuideCard
+          id="student"
+          title="Getting started"
+          steps={[
+            { title: "Continue a course", text: "Watch the next lesson and tick it off to earn a certificate.", onPress: () => navigation.navigate("CoursesTab") },
+            { title: "Work on a project", text: "Add files, commit changes and move tasks on the board.", onPress: () => navigation.navigate("ProjectsTab") },
+            { title: "Ask your mentor", text: "Send a message or request a review of your code.", onPress: () => navigation.navigate("ChatTab") },
+            { title: "Publish your portfolio", text: "Pick your best work and share one public link.", onPress: () => navigation.navigate("PortfolioTab") },
+          ]}
+        />
+
+        {/* 4 WORKSPACE STAT CARDS */}
         <View style={styles.statsGrid}>
           {stats.map((s, idx) => (
             <GlassCard key={idx} elevated style={styles.statCard}>

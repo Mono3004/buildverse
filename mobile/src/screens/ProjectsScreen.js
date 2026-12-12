@@ -1,15 +1,6 @@
 import React, { useState } from "react";
-import {
-  Alert,
-  Clipboard,
-  Modal,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { ActivityIndicator, Alert, Clipboard, Modal, ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
+import { Text, TextInput } from "../components/AppText";
 import { Ionicons } from "@expo/vector-icons";
 import GlassCard from "../components/GlassCard";
 import CustomButton from "../components/CustomButton";
@@ -284,11 +275,11 @@ export default function ProjectsScreen({ navigation }) {
         {/* PAGE HEAD (EXACT MATCH TO WEB) */}
         <View style={styles.header}>
           <View style={[styles.eyebrowPill, { backgroundColor: "rgba(204, 255, 0, 0.12)", borderColor: "rgba(204, 255, 0, 0.3)" }]}>
-            <Text style={[styles.eyebrowText, { color: "#CCFF00" }]}>DEVELOPMENT WORKSPACE</Text>
+            <Text style={[styles.eyebrowText, { color: "#CCFF00" }]}>MY PROJECTS</Text>
           </View>
-          <Text style={[styles.title, { color: colors.foreground }]}>Repositories & Sprint Tracking</Text>
+          <Text style={[styles.title, { color: colors.foreground }]}>Projects & Tasks</Text>
           <Text style={[styles.subtitle, { color: colors.muted }]}>
-            Manage full-stack projects like GitHub with file trees and commits, plus Jira Kanban boards.
+            Keep your code, commits and to-do tasks for every project in one place.
           </Text>
 
           {/* PRIMARY WORKSPACE ACTIONS: CREATE REPO & NEW FILE */}
@@ -299,7 +290,7 @@ export default function ProjectsScreen({ navigation }) {
               onPress={() => setShowCreateRepoModal(true)}
             >
               <Ionicons name="add" size={18} color="#000" />
-              <Text style={styles.createRepoBtnText}>+ Create New Repository</Text>
+              <Text style={styles.createRepoBtnText}>New Project</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -318,7 +309,7 @@ export default function ProjectsScreen({ navigation }) {
               }}
             >
               <Ionicons name="document-text" size={16} color="#CCFF00" />
-              <Text style={styles.topNewFileActionBtnText}>+ New File</Text>
+              <Text style={styles.topNewFileActionBtnText}>New File</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -346,7 +337,7 @@ export default function ProjectsScreen({ navigation }) {
                   activeTab === "repo" && { fontWeight: "900" },
                 ]}
               >
-                GitHub Repositories ({projects.length})
+                Projects ({projects.length})
               </Text>
             </TouchableOpacity>
 
@@ -370,7 +361,7 @@ export default function ProjectsScreen({ navigation }) {
                   activeTab === "jira" && { fontWeight: "900" },
                 ]}
               >
-                Jira Sprint Board
+                Task Board
               </Text>
             </TouchableOpacity>
           </View>
@@ -392,7 +383,9 @@ export default function ProjectsScreen({ navigation }) {
             </View>
 
             {/* REPOSITORIES GRID / EMPTY STATE */}
-            {filteredProjects.length === 0 ? (
+            {loadingData ? (
+              <ActivityIndicator color="#CCFF00" style={{ marginTop: 48 }} />
+            ) : filteredProjects.length === 0 ? (
               <GlassCard elevated style={styles.emptyContainerCard}>
                 <Ionicons name="git-branch-outline" size={44} color="#CCFF00" />
                 <Text style={[styles.emptyHeaderTitle, { color: colors.foreground }]}>
@@ -407,7 +400,7 @@ export default function ProjectsScreen({ navigation }) {
                   onPress={() => setShowCreateRepoModal(true)}
                 >
                   <Ionicons name="add" size={16} color="#000" />
-                  <Text style={styles.createFirstBtnText}>+ Create New Repository</Text>
+                  <Text style={styles.createFirstBtnText}>New Project</Text>
                 </TouchableOpacity>
               </GlassCard>
             ) : (
@@ -444,7 +437,7 @@ export default function ProjectsScreen({ navigation }) {
                       <View style={styles.repoFooter}>
                         <View style={styles.repoStatRow}>
                           <Text style={[styles.repoStatText, { color: colors.muted }]}>
-                            · {p.filesCount || p.files?.length || 4} files · {p.commitsCount || p.commits?.length || 1} commits ·{" "}
+                            {p.filesCount || p.files?.length || 4} files · {p.commitsCount || p.commits?.length || 1} commits ·{" "}
                             <Text style={{ color: "#CCFF00", fontWeight: "800" }}>+{p.additions || 45}</Text>{" "}
                             <Text style={{ color: colors.danger, fontWeight: "800" }}>-{p.deletions || 0}</Text>
                           </Text>
@@ -474,7 +467,7 @@ export default function ProjectsScreen({ navigation }) {
                           }}
                         >
                           <Ionicons name="add-circle" size={14} color="#000" />
-                          <Text style={styles.cardNewFileBtnText}>+ New File</Text>
+                          <Text style={styles.cardNewFileBtnText}>New File</Text>
                         </TouchableOpacity>
 
                         <TouchableOpacity
@@ -489,7 +482,7 @@ export default function ProjectsScreen({ navigation }) {
                         >
                           <Ionicons name="code-slash-outline" size={13} color={colors.foreground} />
                           <Text style={[styles.cardExplorerBtnText, { color: colors.foreground }]}>
-                            Code Explorer ({p.filesCount || p.files?.length || 0}) →
+                            View Code ({p.filesCount || p.files?.length || 0}) →
                           </Text>
                         </TouchableOpacity>
                       </View>
@@ -538,7 +531,7 @@ export default function ProjectsScreen({ navigation }) {
                   onPress={() => setShowJiraModal(true)}
                 >
                   <Ionicons name="add" size={16} color="#000" />
-                  <Text style={styles.createFirstBtnText}>+ Create First Ticket</Text>
+                  <Text style={styles.createFirstBtnText}>Create First Ticket</Text>
                 </TouchableOpacity>
               </GlassCard>
             ) : (
@@ -683,7 +676,7 @@ export default function ProjectsScreen({ navigation }) {
                 onPress={() => setShowNewFileModal(true)}
               >
                 <Ionicons name="add-circle" size={14} color="#000" />
-                <Text style={[styles.syncBtnText, { color: "#000", fontWeight: "900" }]}>+ New File</Text>
+                <Text style={[styles.syncBtnText, { color: "#000", fontWeight: "900" }]}>New File</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -730,7 +723,7 @@ export default function ProjectsScreen({ navigation }) {
                     repoSubTab === "code" && { fontWeight: "900" },
                   ]}
                 >
-                  Code Explorer
+                  View Code
                 </Text>
               </TouchableOpacity>
 
@@ -771,7 +764,7 @@ export default function ProjectsScreen({ navigation }) {
                     onPress={() => setShowNewFileModal(true)}
                   >
                     <Ionicons name="add-circle" size={14} color="#000" />
-                    <Text style={styles.newFileHeaderBtnText}>+ New File</Text>
+                    <Text style={styles.newFileHeaderBtnText}>New File</Text>
                   </TouchableOpacity>
                 </View>
 
@@ -1015,7 +1008,7 @@ export default function ProjectsScreen({ navigation }) {
         <View style={styles.modalOverlay}>
           <View style={[styles.formModalCard, { backgroundColor: isDarkMode ? "#18181B" : "#FFFFFF", borderColor: colors.border }]}>
             <View style={styles.modalHeader}>
-              <Text style={[styles.modalTitle, { color: colors.foreground }]}>Create New Repository</Text>
+              <Text style={[styles.modalTitle, { color: colors.foreground }]}>New Project</Text>
               <TouchableOpacity onPress={() => setShowCreateRepoModal(false)}>
                 <Ionicons name="close-circle" size={24} color={colors.muted} />
               </TouchableOpacity>

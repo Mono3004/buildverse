@@ -1,15 +1,10 @@
 import React, { useState } from "react";
-import {
-  Alert,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { Alert, ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
+import { Text } from "../../components/AppText";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import GlassCard from "../../components/GlassCard";
+import GuideCard from "../../components/GuideCard";
 import { approveReview, getReviews } from "../../lib/workspaceData";
 import { darkColors, lightColors, theme, useThemeMode } from "../../theme";
 
@@ -57,15 +52,25 @@ export default function MentorOverviewScreen({ navigation }) {
         {/* HEADER */}
         <View style={styles.header}>
           <View style={styles.badgePill}>
-            <Text style={styles.badgePillText}>MENTOR TELEMETRY</Text>
+            <Text style={styles.badgePillText}>MENTOR DASHBOARD</Text>
           </View>
-          <Text style={[styles.headerTitle, { color: "#F8FAFC" }]}>Mentor Command Center</Text>
+          <Text style={[styles.headerTitle, { color: "#F8FAFC" }]}>Your Mentoring Overview</Text>
           <Text style={[styles.headerSub, { color: "#94A3B8" }]}>
-            Monitor assigned student mentees, code reviews, and live engineering workshops.
+            See who needs your help, review student work and run your workshops.
           </Text>
         </View>
 
-        {/* 4 BENTO STAT CARDS */}
+        <GuideCard
+          id="mentor"
+          title="How mentoring works"
+          steps={[
+            { title: "Review pull requests", text: "Open a student's code, leave comments, then approve or ask for changes.", onPress: () => navigation.navigate("MentorReviewsTab") },
+            { title: "Check on mentees", text: "See each student's progress, latest commits and questions.", onPress: () => navigation.navigate("MentorMenteesTab") },
+            { title: "Publish a course", text: "Add a title, level and video lessons for your students.", onPress: () => navigation.navigate("MentorCoursesTab") },
+          ]}
+        />
+
+        {/* 4 STAT CARDS */}
         <View style={styles.statsGrid}>
           <GlassCard style={styles.statCard} elevated>
             <View style={styles.statTop}>
@@ -207,7 +212,7 @@ export default function MentorOverviewScreen({ navigation }) {
               onPress={() => navigation.navigate("MentorCoursesTab")}
             >
               <Ionicons name="add-circle" size={16} color="#CCFF00" />
-              <Text style={[styles.actionButtonText, { color: "#F8FAFC" }]}>+ Masterclass</Text>
+              <Text style={[styles.actionButtonText, { color: "#F8FAFC" }]}>Masterclass</Text>
             </TouchableOpacity>
 
             <TouchableOpacity

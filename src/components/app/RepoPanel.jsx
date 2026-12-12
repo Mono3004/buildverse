@@ -11,14 +11,24 @@ import {
   upsertFile,
   syncVsCodeGit,
 } from "@/lib/repo";
-import { Terminal, Download, Upload, Copy, Check, ExternalLink, Code2, FolderCheck } from "lucide-react";
+import {
+  Terminal,
+  Download,
+  Upload,
+  Copy,
+  Check,
+  ExternalLink,
+  Code2,
+  FolderCheck,
+  Plus,
+} from "lucide-react";
 
-export function RepoPanel({
-  profile,
-  project,
-  onClose,
-}) {
-  const userProfile = profile || { display_name: "Developer", color: "#C9F227", id: "user_default" };
+export function RepoPanel({ profile, project, onClose }) {
+  const userProfile = profile || {
+    display_name: "Developer",
+    color: "#C9F227",
+    id: "user_default",
+  };
   const [files, setFiles] = useState([]);
   const [commits, setCommits] = useState([]);
   const [openTabs, setOpenTabs] = useState([]);
@@ -29,6 +39,7 @@ export function RepoPanel({
   const [openCommit, setOpenCommit] = useState(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const [loadingRepo, setLoadingRepo] = useState(true);
 
   // VS Code Sync States
   const [vsCodeModal, setVsCodeModal] = useState(false);
@@ -40,20 +51,28 @@ export function RepoPanel({
 
   const dirtyPaths = useMemo(() => {
     const set = new Set();
-    for (const f of files) if (drafts[f.path] !== undefined && drafts[f.path] !== f.content) set.add(f.path);
+    for (const f of files)
+      if (drafts[f.path] !== undefined && drafts[f.path] !== f.content)
+        set.add(f.path);
     return set;
   }, [files, drafts]);
 
   const localWorkspaceFolder = "E:\\Heartbeat API\\demo_workspace";
-  const repoSlug = (project?.id || "workspace-repo").toLowerCase().replace(/\s+/g, "-");
+  const repoSlug = (project?.id || "workspace-repo")
+    .toLowerCase()
+    .replace(/\s+/g, "-");
   const gitCloneUrl = `https://github.com/buildverse/${repoSlug}.git`;
 
   useEffect(() => {
     let on = true;
     if (!project?.id) return;
+    setLoadingRepo(true);
     void (async () => {
       try {
-        const [f, c] = await Promise.all([fetchFiles(project.id), fetchCommits(project.id)]);
+        const [f, c] = await Promise.all([
+          fetchFiles(project.id),
+          fetchCommits(project.id),
+        ]);
         if (!on) return;
         setFiles(f);
         setCommits(c);
@@ -62,8 +81,12 @@ export function RepoPanel({
           setActivePath(f[0].path);
         }
       } catch (e) {
-        if (on) setErr(e instanceof Error ? e.message : "Could not load the repository.");
+        if (on)
+          setErr(
+            e instanceof Error ? e.message : "Could not load the repository.",
+          );
       }
+      if (on) setLoadingRepo(false);
     })();
     return () => {
       on = false;
@@ -97,7 +120,12 @@ export function RepoPanel({
         .map((r) => (r.type === "add" ? "+" : "-") + r.text)
         .slice(0, 200)
         .join("\n");
-      const saved = await upsertFile(userProfile.id, project.id, active.path, draft);
+      const saved = await upsertFile(
+        userProfile.id,
+        project.id,
+        active.path,
+        draft,
+      );
       setFiles((prev) => prev.map((f) => (f.path === saved.path ? saved : f)));
       setDrafts((prev) => ({ ...prev, [saved.path]: saved.content }));
       const c = await createCommit(userProfile.id, project.id, {
@@ -121,7 +149,10 @@ export function RepoPanel({
     try {
       const res = await syncVsCodeGit(project?.id, "push", {
         author: userProfile.display_name,
-        files: files.map((f) => ({ ...f, content: drafts[f.path] !== undefined ? drafts[f.path] : f.content })),
+        files: files.map((f) => ({
+          ...f,
+          content: drafts[f.path] !== undefined ? drafts[f.path] : f.content,
+        })),
         message: `VS Code Push: Synchronized workspace files to ${localWorkspaceFolder}`,
       });
       setVsCodeStatus(res.message);
@@ -149,7 +180,9 @@ export function RepoPanel({
       if (res.commits) setCommits(res.commits);
       setVsCodeStatus(res.message);
     } catch {
-      setVsCodeStatus(`Pulled latest workspace files from ${localWorkspaceFolder}`);
+      setVsCodeStatus(
+        `Pulled latest workspace files from ${localWorkspaceFolder}`,
+      );
     } finally {
       setBusy(false);
     }
@@ -157,13 +190,19 @@ export function RepoPanel({
 
   async function addFile() {
     if (!project?.id) return;
-    const path = window.prompt("New file path", "src/index.js");
+    const path = window.prompt("New file path", "src/index.js")?.trim();
     if (!path) return;
+    if (path.length > 200 || /\s|^\/|\.\.|\/$/.test(path))
+      return setErr(
+        "Invalid file path: use a relative path like src/utils.js (no spaces or ..).",
+      );
     setErr("");
     try {
-      const f = await upsertFile(userProfile.id, project.id, path.trim(), "");
+      const f = await upsertFile(userProfile.id, project.id, path, "");
       setFiles((prev) =>
-        [...prev.filter((x) => x.path !== f.path), f].sort((a, b) => a.path.localeCompare(b.path)),
+        [...prev.filter((x) => x.path !== f.path), f].sort((a, b) =>
+          a.path.localeCompare(b.path),
+        ),
       );
       openFile(f);
     } catch (e) {
@@ -173,7 +212,7 @@ export function RepoPanel({
 
   async function removeFile(f) {
     if (!window.confirm(`Delete ${f.path}?`)) return;
-    await deleteFile(f.id);
+    await deleteFile(f.id, project.id);
     setFiles((prev) => prev.filter((x) => x.id !== f.id));
     closeTab(f.path);
   }
@@ -190,14 +229,19 @@ export function RepoPanel({
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
           <div>
             <div className="flex items-center space-x-2">
-              <span className="text-xs tracking-widest text-primary uppercase font-bold">GitHub Repository</span>
+              <span className="text-xs tracking-widest text-primary uppercase font-bold">
+                GitHub Repository
+              </span>
               <span className="px-2.5 py-0.5 text-[10px] font-bold rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 flex items-center space-x-1">
                 <FolderCheck className="w-3 h-3 text-emerald-400" />
                 <span>Local Disk: E:\Heartbeat API\demo_workspace</span>
               </span>
             </div>
             <h2 className="mt-1 text-2xl font-bold font-display">
-              {(userProfile.display_name || "user").toLowerCase().replace(/\s+/g, "-")} / {project?.name || "Repository"}
+              {(userProfile.display_name || "user")
+                .toLowerCase()
+                .replace(/\s+/g, "-")}{" "}
+              / {project?.name || "Repository"}
             </h2>
             <p className="text-xs text-muted-foreground mt-0.5">
               main · {files.length} files · {commits.length} commits ·{" "}
@@ -237,12 +281,14 @@ export function RepoPanel({
             </button>
 
             <div className="flex rounded-full border border-border bg-surface-elevated p-1 text-xs font-bold ml-2">
-              {(["code", "history"]).map((t) => (
+              {["code", "history"].map((t) => (
                 <button
                   key={t}
                   onClick={() => setTab(t)}
                   className={`rounded-full px-4 py-1.5 capitalize transition-all ${
-                    tab === t ? "bg-primary text-primary-foreground shadow-md" : "text-muted-foreground hover:text-foreground"
+                    tab === t
+                      ? "bg-primary text-primary-foreground shadow-md"
+                      : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
                   {t}
@@ -268,7 +314,10 @@ export function RepoPanel({
               <Check className="w-4 h-4 text-emerald-400" />
               <span>{vsCodeStatus}</span>
             </span>
-            <button onClick={() => setVsCodeStatus("")} className="text-xs hover:underline">
+            <button
+              onClick={() => setVsCodeStatus("")}
+              className="text-xs hover:underline"
+            >
               Dismiss
             </button>
           </div>
@@ -281,7 +330,9 @@ export function RepoPanel({
             {/* FILE TREE SIDEBAR */}
             <aside className="max-h-[70vh] overflow-y-auto rounded-3xl border border-border bg-card p-4">
               <div className="flex items-center justify-between px-2 pb-3 border-b border-border mb-2">
-                <p className="text-[10px] font-black tracking-widest text-muted-foreground uppercase">File Explorer</p>
+                <p className="text-[10px] font-black tracking-widest text-muted-foreground uppercase">
+                  File Explorer
+                </p>
                 <button
                   id="add-file-btn"
                   onClick={() => void addFile()}
@@ -298,8 +349,15 @@ export function RepoPanel({
                 onOpen={openFile}
                 onDelete={(f) => void removeFile(f)}
               />
-              {files.length === 0 && (
-                <p className="px-2 text-xs text-muted-foreground mt-3">Empty repository — click '+ New File' to start.</p>
+              {loadingRepo && files.length === 0 && (
+                <p className="px-2 text-xs text-muted-foreground mt-3">
+                  Loading repository…
+                </p>
+              )}
+              {!loadingRepo && files.length === 0 && (
+                <p className="px-2 text-xs text-muted-foreground mt-3">
+                  Empty repository — click '+ New File' to start.
+                </p>
               )}
             </aside>
 
@@ -315,9 +373,14 @@ export function RepoPanel({
                         : "border-transparent text-muted-foreground hover:text-foreground"
                     }`}
                   >
-                    <button onClick={() => setActivePath(path)} className="whitespace-nowrap">
+                    <button
+                      onClick={() => setActivePath(path)}
+                      className="whitespace-nowrap"
+                    >
                       {path.split("/").pop()}
-                      {dirtyPaths.has(path) && <span className="ml-1.5 text-primary">•</span>}
+                      {dirtyPaths.has(path) && (
+                        <span className="ml-1.5 text-primary">•</span>
+                      )}
                     </button>
                     <button
                       onClick={() => closeTab(path)}
@@ -329,7 +392,9 @@ export function RepoPanel({
                   </div>
                 ))}
                 {openTabs.length === 0 && (
-                  <span className="px-3 py-2 text-xs text-muted-foreground">No file open</span>
+                  <span className="px-3 py-2 text-xs text-muted-foreground">
+                    No file open
+                  </span>
                 )}
               </div>
 
@@ -339,7 +404,9 @@ export function RepoPanel({
                 </span>
                 <span className="shrink-0 text-muted-foreground font-mono">
                   {active ? languageFor(active.path) : ""}
-                  {active && dirtyPaths.has(active.path) ? " · unsaved changes" : ""}
+                  {active && dirtyPaths.has(active.path)
+                    ? " · unsaved changes"
+                    : ""}
                 </span>
               </header>
 
@@ -347,7 +414,9 @@ export function RepoPanel({
                 <CodeEditor
                   path={active.path}
                   value={draft}
-                  onChange={(next) => setDrafts((prev) => ({ ...prev, [active.path]: next }))}
+                  onChange={(next) =>
+                    setDrafts((prev) => ({ ...prev, [active.path]: next }))
+                  }
                 />
               ) : (
                 <div className="grid h-64 place-items-center text-xs text-muted-foreground">
@@ -380,19 +449,27 @@ export function RepoPanel({
             {commits.map((c) => {
               const open = openCommit === c.id;
               return (
-                <article key={c.id} className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+                <article
+                  key={c.id}
+                  className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm"
+                >
                   <button
                     onClick={() => setOpenCommit(open ? null : c.id)}
                     aria-expanded={open}
                     className="flex w-full flex-wrap items-center gap-3 px-5 py-4 text-left hover:bg-surface-elevated/50 transition-colors"
                   >
                     <span className="grid size-9 shrink-0 place-items-center rounded-2xl bg-primary/10 text-primary border border-primary/20 text-xs font-black">
-                      {c.author_name ? c.author_name.slice(0, 2).toUpperCase() : "US"}
+                      {c.author_name
+                        ? c.author_name.slice(0, 2).toUpperCase()
+                        : "US"}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-xs font-bold text-foreground font-display">{c.message}</span>
+                      <span className="block truncate text-xs font-bold text-foreground font-display">
+                        {c.message}
+                      </span>
                       <span className="block text-[11px] text-muted-foreground mt-0.5">
-                        {c.author_name} committed {new Date(c.created_at).toLocaleString()}
+                        {c.author_name} committed{" "}
+                        {new Date(c.created_at).toLocaleString()}
                         {c.path ? ` · ${c.path}` : ""}
                       </span>
                     </span>
@@ -406,27 +483,31 @@ export function RepoPanel({
                   </button>
                   {open && (
                     <pre className="max-h-72 overflow-auto border-t border-border bg-surface-elevated/40 p-4 font-mono text-xs leading-6">
-                      {(c.patch || "No diff recorded for this commit.").split("\n").map((line, i) => (
-                        <div
-                          key={i}
-                          className={
-                            line.startsWith("+")
-                              ? "bg-primary/10 text-primary font-bold"
-                              : line.startsWith("-")
-                                ? "bg-rose-500/10 text-rose-400 font-bold"
-                                : "text-muted-foreground"
-                          }
-                        >
-                          {line || " "}
-                        </div>
-                      ))}
+                      {(c.patch || "No diff recorded for this commit.")
+                        .split("\n")
+                        .map((line, i) => (
+                          <div
+                            key={i}
+                            className={
+                              line.startsWith("+")
+                                ? "bg-primary/10 text-primary font-bold"
+                                : line.startsWith("-")
+                                  ? "bg-rose-500/10 text-rose-400 font-bold"
+                                  : "text-muted-foreground"
+                            }
+                          >
+                            {line || " "}
+                          </div>
+                        ))}
                     </pre>
                   )}
                 </article>
               );
             })}
             {commits.length === 0 && (
-              <p className="text-xs text-muted-foreground p-6 text-center bg-card rounded-2xl border border-border">No commits recorded yet in this repository.</p>
+              <p className="text-xs text-muted-foreground p-6 text-center bg-card rounded-2xl border border-border">
+                No commits recorded yet in this repository.
+              </p>
             )}
           </div>
         )}
@@ -439,16 +520,23 @@ export function RepoPanel({
             <div className="flex items-center justify-between border-b border-border pb-4">
               <div className="flex items-center space-x-2">
                 <Code2 className="w-5 h-5 text-primary" />
-                <h3 className="text-sm font-bold text-foreground font-display">Local Folder & VS Code Sync</h3>
+                <h3 className="text-sm font-bold text-foreground font-display">
+                  Local Folder & VS Code Sync
+                </h3>
               </div>
-              <button onClick={() => setVsCodeModal(false)} className="text-muted-foreground hover:text-foreground text-xs font-bold">
+              <button
+                onClick={() => setVsCodeModal(false)}
+                className="text-muted-foreground hover:text-foreground text-xs font-bold"
+              >
                 ✕ Close
               </button>
             </div>
 
             <div className="space-y-4 text-xs text-muted-foreground">
               <div>
-                <p className="font-bold text-foreground mb-1">1. Local Physical Workspace Directory on PC:</p>
+                <p className="font-bold text-foreground mb-1">
+                  1. Local Physical Workspace Directory on PC:
+                </p>
                 <div className="flex items-center justify-between p-3 rounded-2xl bg-surface-elevated border border-border font-mono text-[11px] text-primary">
                   <span>{localWorkspaceFolder}</span>
                   <button
@@ -460,13 +548,19 @@ export function RepoPanel({
                     className="p-1 rounded-lg hover:bg-card text-foreground"
                     title="Copy path"
                   >
-                    {copiedCmd ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
+                    {copiedCmd ? (
+                      <Check className="w-4 h-4 text-emerald-400" />
+                    ) : (
+                      <Copy className="w-4 h-4" />
+                    )}
                   </button>
                 </div>
               </div>
 
               <div>
-                <p className="font-bold text-foreground mb-1">2. Open Folder in VS Code Terminal:</p>
+                <p className="font-bold text-foreground mb-1">
+                  2. Open Folder in VS Code Terminal:
+                </p>
                 <pre className="p-3 rounded-2xl bg-surface-elevated border border-border font-mono text-[11px] text-foreground space-y-1">
                   <div>cd "E:\Heartbeat API\demo_workspace"</div>
                   <div className="text-primary font-bold">code .</div>
@@ -474,9 +568,13 @@ export function RepoPanel({
               </div>
 
               <div>
-                <p className="font-bold text-foreground mb-1">3. Push / Pull Commands:</p>
+                <p className="font-bold text-foreground mb-1">
+                  3. Push / Pull Commands:
+                </p>
                 <p className="text-[11px] text-muted-foreground">
-                  Use the <b>Disk Push ⬆️</b> and <b>Disk Pull ⬇️</b> buttons in the Repository bar to instantly sync files between your Web Browser and VS Code files!
+                  Use the <b>Disk Push ⬆️</b> and <b>Disk Pull ⬇️</b> buttons in
+                  the Repository bar to instantly sync files between your Web
+                  Browser and VS Code files!
                 </p>
               </div>
             </div>

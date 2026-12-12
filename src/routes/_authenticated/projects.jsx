@@ -42,10 +42,12 @@ function ProjectsBoard({ profile }) {
 
   const load = useCallback(async () => {
     try {
-      const [p, i] = await Promise.all([fetchProjects(profile.id), fetchIssues(profile.id)]);
+      const [p, i] = await Promise.all([
+        fetchProjects(profile.id),
+        fetchIssues(profile.id),
+      ]);
       setProjects(p);
       setIssues(i);
-      if (p.length > 0) setOpenProject(p[0]);
     } catch {
       /* Fallback default projects */
     }
@@ -60,22 +62,22 @@ function ProjectsBoard({ profile }) {
       projects
         .filter((p) => (filter === "All" ? true : p.tag === filter))
         .filter((p) =>
-          (p.name + (p.description || "") + (p.tag || "")).toLowerCase().includes(query.toLowerCase())
+          (p.name + (p.description || "") + (p.tag || ""))
+            .toLowerCase()
+            .includes(query.toLowerCase()),
         ),
-    [projects, filter, query]
+    [projects, filter, query],
   );
 
   const handleCreateNewProject = async (newProj) => {
-    try {
-      const created = await createProject(profile.id, newProj);
-      const updatedProjects = [created, ...projects];
-      setProjects(updatedProjects);
-      setOpenProject(created);
-      setActiveTab("repo");
-      setCreating(false);
-    } catch (e) {
-      console.error(e);
-    }
+    const created = await createProject(profile.id, newProj);
+    setProjects((prev) => [
+      created,
+      ...prev.filter((p) => p.id !== created.id),
+    ]);
+    setOpenProject(created);
+    setActiveTab("repo");
+    setCreating(false);
   };
 
   return (
@@ -88,13 +90,14 @@ function ProjectsBoard({ profile }) {
           <div className="flex items-center space-x-3">
             <button
               onClick={() => {
-                if (projects[0]) {
-                  setOpenProject(projects[0]);
-                  setTimeout(() => {
-                    const addBtn = document.getElementById("add-file-btn");
-                    if (addBtn) addBtn.click();
-                  }, 150);
-                }
+                const target = openProject || projects[0];
+                if (!target) return setCreating(true);
+                setActiveTab("repo");
+                setOpenProject(target);
+                setTimeout(() => {
+                  const addBtn = document.getElementById("add-file-btn");
+                  if (addBtn) addBtn.click();
+                }, 150);
               }}
               className="flex items-center space-x-2 rounded-full border border-primary/40 bg-primary/10 px-4 py-2 text-xs font-black text-primary transition-transform hover:scale-105 hover:bg-primary hover:text-primary-foreground"
             >
@@ -147,6 +150,7 @@ function ProjectsBoard({ profile }) {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search repositories..."
+              aria-label="Search repositories"
               className="w-full pl-9 pr-4 py-2 rounded-2xl bg-card border border-border text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary"
             />
           </div>
@@ -160,6 +164,24 @@ function ProjectsBoard({ profile }) {
         </div>
       ) : (
         <div className="mt-6 space-y-6">
+          {filteredProjects.length === 0 && (
+            <div className="rounded-3xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground">
+              {projects.length === 0 ? (
+                <>
+                  No repositories yet.{" "}
+                  <button
+                    onClick={() => setCreating(true)}
+                    className="font-bold text-primary hover:underline"
+                  >
+                    Create your first repository →
+                  </button>
+                </>
+              ) : (
+                `No repositories match “${query}”.`
+              )}
+            </div>
+          )}
+
           {/* PROJECT REPOSITORY CARDS GRID */}
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {filteredProjects.map((p) => {
@@ -182,7 +204,9 @@ function ProjectsBoard({ profile }) {
                       {p.tag}
                     </span>
                   </div>
-                  <h2 className="mt-4 font-bold text-foreground font-display text-base">{p.name}</h2>
+                  <h2 className="mt-4 font-bold text-foreground font-display text-base">
+                    {p.name}
+                  </h2>
                   <p className="line-clamp-2 text-xs text-muted-foreground mt-1">
                     {p.description || "High-craft software repository."}
                   </p>
@@ -193,7 +217,10 @@ function ProjectsBoard({ profile }) {
                   <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-surface-elevated">
                     <div
                       className="h-full rounded-full transition-[width] duration-700"
-                      style={{ width: `${p.progress}%`, background: "var(--gradient-primary)" }}
+                      style={{
+                        width: `${p.progress}%`,
+                        background: "var(--gradient-primary)",
+                      }}
                     />
                   </div>
 
@@ -204,7 +231,8 @@ function ProjectsBoard({ profile }) {
                         e.stopPropagation();
                         setOpenProject(p);
                         setTimeout(() => {
-                          const addBtn = document.getElementById("add-file-btn");
+                          const addBtn =
+                            document.getElementById("add-file-btn");
                           if (addBtn) addBtn.click();
                         }, 150);
                       }}
@@ -227,7 +255,11 @@ function ProjectsBoard({ profile }) {
           {/* ACTIVE REPOSITORY CODE VIEWER & COMMIT HISTORY */}
           {openProject && (
             <div className="pt-4 border-t border-border">
-              <RepoPanel profile={profile} project={openProject} onClose={() => setOpenProject(null)} />
+              <RepoPanel
+                profile={profile}
+                project={openProject}
+                onClose={() => setOpenProject(null)}
+              />
             </div>
           )}
         </div>
@@ -248,22 +280,38 @@ function CreateProjectModal({ onClose, onCreate }) {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [tag, setTag] = useState("Active");
+  const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!name.trim()) return;
-    onCreate({
-      name: name.trim(),
-      description: description.trim() || "New BuildVerse Repository",
-      tag,
-      progress: 10,
-    });
+    if (submitting) return;
+    const trimmed = name.trim();
+    if (!trimmed) return setError("Repository name is required.");
+    if (trimmed.length < 2)
+      return setError("Repository name must be at least 2 characters.");
+    setError("");
+    setSubmitting(true);
+    try {
+      await onCreate({
+        name: trimmed,
+        description: description.trim() || "New BuildVerse Repository",
+        tag,
+        progress: 10,
+      });
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Could not create repository.",
+      );
+      setSubmitting(false);
+    }
   };
 
   return (
     <div className="fixed inset-0 bg-background/80 backdrop-blur-sm flex items-center justify-center p-4 z-50">
       <form
         onSubmit={handleSubmit}
+        noValidate
         className="w-full max-w-md bg-card border border-border rounded-3xl p-6 space-y-4 shadow-2xl"
       >
         <h2 className="text-base font-bold text-foreground font-display border-b border-border pb-3">
@@ -271,22 +319,46 @@ function CreateProjectModal({ onClose, onCreate }) {
         </h2>
 
         <div>
-          <label className="text-xs font-bold text-muted-foreground mb-1 block">Repository Name</label>
+          <label
+            htmlFor="repo-name"
+            className="text-xs font-bold text-muted-foreground mb-1 block"
+          >
+            Repository Name
+          </label>
           <input
+            id="repo-name"
             autoFocus
             type="text"
             required
+            maxLength={80}
             placeholder="e.g. NextGen Microservices Engine"
             value={name}
-            onChange={(e) => setName(e.target.value)}
-            className="w-full px-4 py-2.5 rounded-2xl bg-surface-elevated border border-border text-xs text-foreground outline-none focus:border-primary"
+            onChange={(e) => {
+              setName(e.target.value);
+              setError("");
+            }}
+            aria-invalid={!!error}
+            aria-describedby={error ? "repo-name-err" : undefined}
+            className="w-full px-4 py-2.5 rounded-2xl bg-surface-elevated border border-border text-xs text-foreground outline-none focus:border-primary aria-[invalid=true]:border-destructive"
           />
+          {error && (
+            <p id="repo-name-err" className="mt-1 text-xs text-destructive">
+              {error}
+            </p>
+          )}
         </div>
 
         <div>
-          <label className="text-xs font-bold text-muted-foreground mb-1 block">Description</label>
+          <label
+            htmlFor="repo-desc"
+            className="text-xs font-bold text-muted-foreground mb-1 block"
+          >
+            Description
+          </label>
           <textarea
+            id="repo-desc"
             rows={3}
+            maxLength={300}
             placeholder="Repository description..."
             value={description}
             onChange={(e) => setDescription(e.target.value)}
@@ -295,8 +367,14 @@ function CreateProjectModal({ onClose, onCreate }) {
         </div>
 
         <div>
-          <label className="text-xs font-bold text-muted-foreground mb-1 block">Tag / Status</label>
+          <label
+            htmlFor="repo-tag"
+            className="text-xs font-bold text-muted-foreground mb-1 block"
+          >
+            Tag / Status
+          </label>
           <select
+            id="repo-tag"
             value={tag}
             onChange={(e) => setTag(e.target.value)}
             className="w-full px-4 py-2.5 rounded-2xl bg-surface-elevated border border-border text-xs text-foreground outline-none focus:border-primary"
@@ -317,9 +395,10 @@ function CreateProjectModal({ onClose, onCreate }) {
           </button>
           <button
             type="submit"
-            className="flex-1 py-2.5 rounded-2xl bg-primary text-primary-foreground text-xs font-bold shadow-lg shadow-primary/20"
+            disabled={submitting}
+            className="flex-1 py-2.5 rounded-2xl bg-primary text-primary-foreground text-xs font-bold shadow-lg shadow-primary/20 disabled:opacity-60"
           >
-            Create Repository →
+            {submitting ? "Creating…" : "Create Repository →"}
           </button>
         </div>
       </form>

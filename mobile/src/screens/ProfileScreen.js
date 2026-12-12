@@ -1,17 +1,6 @@
 import React, { useState } from "react";
-import {
-  Alert,
-  Image,
-  Linking,
-  Modal,
-  ScrollView,
-  StyleSheet,
-  Switch,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { Alert, Image, Linking, Modal, ScrollView, StyleSheet, Switch, TouchableOpacity, View } from "react-native";
+import { Text, TextInput } from "../components/AppText";
 import { Ionicons } from "@expo/vector-icons";
 import GlassCard from "../components/GlassCard";
 import CustomButton from "../components/CustomButton";
@@ -185,7 +174,7 @@ export default function ProfileScreen({ navigation }) {
               onPress={handleOpenEdit}
             >
               <Ionicons name="pencil" size={13} color="#FFFFFF" />
-              <Text style={styles.editBannerBtnText}>✏️ Edit Profile</Text>
+              <Text style={styles.editBannerBtnText}>Edit Profile</Text>
             </TouchableOpacity>
           </View>
 
@@ -194,15 +183,15 @@ export default function ProfileScreen({ navigation }) {
             <View style={styles.avatarWrapper}>
               <Image source={{ uri: user.avatar }} style={[styles.avatar, { borderColor: colors.card }]} />
               <TouchableOpacity style={styles.cameraOverlayBtn} onPress={handleOpenEdit}>
-                <Ionicons name="camera" size={16} color="#FFFFFF" />
+                <Ionicons name="camera" size={13} color="#FFFFFF" />
               </TouchableOpacity>
               <View style={[styles.onlineIndicator, { borderColor: colors.card }]} />
             </View>
 
             <View style={styles.nameBlock}>
               <Text style={[styles.userName, { color: colors.foreground }]}>{user.name}</Text>
-              <View style={[styles.rolePill, { backgroundColor: "rgba(59, 130, 246, 0.15)", borderColor: "rgba(59, 130, 246, 0.3)" }]}>
-                <Text style={[styles.rolePillText, { color: "#60A5FA" }]}>{user.role.toUpperCase()}</Text>
+              <View style={[styles.rolePill, { backgroundColor: "rgba(204, 255, 0, 0.1)", borderColor: "rgba(204, 255, 0, 0.3)" }]}>
+                <Text style={[styles.rolePillText, { color: colors.primary }]}>{user.role.toUpperCase()}</Text>
               </View>
               <Text style={[styles.userHandle, { color: colors.muted }]}>
                 {user.username} • {user.email}
@@ -327,7 +316,7 @@ export default function ProfileScreen({ navigation }) {
 
             {/* ACCOUNT TELEMETRY CARD */}
             <GlassCard elevated style={styles.overviewCard}>
-              <Text style={[styles.cardHeading, { color: colors.foreground }]}>Account Telemetry</Text>
+              <Text style={[styles.cardHeading, { color: colors.foreground }]}>Account Details</Text>
               <View style={styles.telemetryList}>
                 <View style={[styles.telemetryRow, { borderBottomColor: colors.border }]}>
                   <Text style={[styles.telemetryLabel, { color: colors.muted }]}>Account Role</Text>
@@ -730,7 +719,7 @@ const styles = StyleSheet.create({
   editBannerBtnText: { fontSize: 11, fontWeight: "800", color: "#FFFFFF" },
   identityRow: {
     flexDirection: "row",
-    alignItems: "flex-end",
+    alignItems: "flex-start",
     paddingHorizontal: 16,
     marginTop: -40,
     gap: 14,
@@ -739,15 +728,14 @@ const styles = StyleSheet.create({
   avatar: { width: 80, height: 80, borderRadius: 40, borderWidth: 3 },
   cameraOverlayBtn: {
     position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
     bottom: 0,
-    backgroundColor: "rgba(0,0,0,0.35)",
-    borderRadius: 40,
+    left: 0,
+    width: 26,
+    height: 26,
+    backgroundColor: "rgba(0,0,0,0.7)",
+    borderRadius: 13,
     alignItems: "center",
     justifyContent: "center",
-    opacity: 0.8,
   },
   onlineIndicator: {
     position: "absolute",
@@ -759,7 +747,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#10B981",
     borderWidth: 2,
   },
-  nameBlock: { flex: 1, paddingBottom: 4 },
+  nameBlock: { flex: 1, paddingTop: 46, paddingBottom: 4 },
   userName: { fontSize: 20, fontWeight: "900", letterSpacing: -0.3 },
   rolePill: {
     alignSelf: "flex-start",

@@ -1,9 +1,12 @@
 import React, { Component } from "react";
-import { LogBox, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { LogBox, ScrollView, StatusBar, StyleSheet, TouchableOpacity, View } from "react-native";
+import { Text } from "./src/components/AppText";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import AppNavigator from "./src/navigation/AppNavigator";
 import { ThemeModeProvider, theme, useThemeMode, darkColors, lightColors } from "./src/theme";
 import { UserRoleProvider } from "./src/context/UserRoleContext";
+import { useFonts, DMSans_400Regular, DMSans_500Medium, DMSans_600SemiBold, DMSans_700Bold, DMSans_800ExtraBold } from "@expo-google-fonts/dm-sans";
+import { SpaceGrotesk_500Medium, SpaceGrotesk_600SemiBold, SpaceGrotesk_700Bold } from "@expo-google-fonts/space-grotesk";
 
 // Silence benign development warning when device accessibility has Reduced Motion / Remove Animations enabled
 LogBox.ignoreLogs([
@@ -75,6 +78,11 @@ function MainApp() {
 }
 
 export default function App() {
+  const [fontsLoaded, fontError] = useFonts({
+    DMSans_400Regular, DMSans_500Medium, DMSans_600SemiBold, DMSans_700Bold, DMSans_800ExtraBold,
+    SpaceGrotesk_500Medium, SpaceGrotesk_600SemiBold, SpaceGrotesk_700Bold,
+  });
+  if (!fontsLoaded && !fontError) return <View style={{ flex: 1, backgroundColor: darkColors.background }} />;
   return (
     <SafeAreaProvider style={{ flex: 1 }}>
       <ErrorBoundary>

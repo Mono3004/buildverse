@@ -13,7 +13,10 @@ export function CodeEditor({
   const gutterRef = useRef(null);
 
   const grammar = useMemo(() => grammarFor(path), [path]);
-  const html = useMemo(() => highlight(value + "\n", grammar), [value, grammar]);
+  const html = useMemo(
+    () => highlight(value + "\n", grammar),
+    [value, grammar],
+  );
   const lineCount = useMemo(() => value.split("\n").length, [value]);
 
   function sync() {
@@ -57,7 +60,10 @@ export function CodeEditor({
   }
 
   return (
-    <div className="relative flex bg-background/40 font-mono text-[13px] leading-6" style={{ height }}>
+    <div
+      className="relative flex bg-background/40 font-mono text-[13px] leading-6"
+      style={{ height }}
+    >
       <div
         ref={gutterRef}
         aria-hidden

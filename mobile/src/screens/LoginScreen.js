@@ -1,15 +1,6 @@
 import React, { useState } from "react";
-import {
-  Alert,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
+import { Text, TextInput } from "../components/AppText";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useUserRole } from "../context/UserRoleContext";
@@ -23,6 +14,9 @@ export default function LoginScreen({ navigation }) {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [notice, setNotice] = useState("");
+  // Alert.alert does nothing on web, so errors are shown inline instead.
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
 
   const handleSelectRole = (selectedRole) => {
     if (selectedRole === "admin") {
@@ -35,31 +29,42 @@ export default function LoginScreen({ navigation }) {
     }
 
     setRole(selectedRole);
+    setError("");
     if (selectedRole === "mentor") {
-      setNotice("Accessing Mentor Portal: Review PRs, manage student cohorts, and create courses.");
+      setNotice("Mentors review student pull requests, guide mentees and publish courses.");
     } else {
-      setNotice("Accessing Student Workspace: Code in cloud sandbox, complete issues, earn diplomas.");
+      setNotice("Students build projects, track tasks, take courses and earn certificates.");
     }
   };
 
   const handleClearSession = () => {
     setEmail("");
     setPassword("");
-    setNotice("Session cleared. Please enter your credentials or select a role.");
+    setError("");
+    setNotice("");
   };
 
   const handleSubmit = async () => {
+    if (busy) return;
     if (!email.trim() || !password.trim()) {
-      Alert.alert("Missing Information", "Please enter both your email address and password.");
+      setError("Enter your email address and password.");
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      setError("Enter a valid email address, like you@example.com.");
       return;
     }
 
-    setNotice("Authenticating against MongoDB...");
+    setError("");
+    setBusy(true);
     const result = await loginUserApi(email.trim(), password.trim());
+    setBusy(false);
 
     if (!result.success) {
-      Alert.alert("Login Failed", result.message || "Invalid credentials. If new, please register.");
-      setNotice("");
+      setError(
+        result.message ||
+          "We couldn't sign you in. Check your email and password, or create an account."
+      );
       return;
     }
 
@@ -76,6 +81,22 @@ export default function LoginScreen({ navigation }) {
     setCurrentUserSession(userPayload);
     login(detectedRole, userPayload);
     // AppNavigator automatically mounts StudentTabs or MentorTabs via UserRoleContext isLoggedIn state
+  };
+
+  // Opens the app with sample data only: no account, no backend access.
+  const handleDemo = () => {
+    const isMentor = role === "mentor";
+    const demoUser = isMentor
+      ? { id: "demo_mentor", name: "Elena Rostova", email: "elena.rostova@buildverse.io", role: "Lead Mentor" }
+      : { id: "demo_student", name: "Alex Chen", email: "alex.chen@buildverse.io", role: "Student Software Engineer" };
+    const userPayload = {
+      ...demoUser,
+      avatar: isMentor
+        ? "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200"
+        : "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200",
+    };
+    setCurrentUserSession(userPayload);
+    login(role, userPayload);
   };
 
   return (
@@ -100,7 +121,7 @@ export default function LoginScreen({ navigation }) {
                 buildverse<Text style={styles.brandDot}>.</Text>
               </Text>
               <TouchableOpacity activeOpacity={0.7} onPress={handleClearSession}>
-                <Text style={styles.clearSessionText}>Clear Session</Text>
+                <Text style={styles.clearSessionText}>Clear form</Text>
               </TouchableOpacity>
             </View>
 
@@ -108,7 +129,7 @@ export default function LoginScreen({ navigation }) {
             <View style={styles.headingWrap}>
               <Text style={styles.title}>Welcome back</Text>
               <Text style={styles.subtitle}>
-                Select your role portal: Student workspace or Mentor command.
+                Choose how you use BuildVerse, then sign in.
               </Text>
             </View>
 
@@ -122,7 +143,7 @@ export default function LoginScreen({ navigation }) {
 
             {/* SELECT PORTAL ROLE BOX */}
             <View style={styles.roleBox}>
-              <Text style={styles.roleBoxLabel}>SELECT PORTAL ROLE:</Text>
+              <Text style={styles.roleBoxLabel}>I AM A</Text>
               <View style={styles.roleGrid}>
                 {/* STUDENT BUTTON */}
                 <TouchableOpacity
@@ -215,14 +236,41 @@ export default function LoginScreen({ navigation }) {
                 </View>
               </View>
 
+              {!!error && (
+                <View style={styles.errorBox} accessibilityRole="alert">
+                  <Ionicons name="alert-circle-outline" size={16} color="#F87171" />
+                  <Text style={styles.errorText}>{error}</Text>
+                </View>
+              )}
+
               {/* SIGN IN BUTTON */}
               <TouchableOpacity
                 activeOpacity={0.85}
-                style={styles.submitBtn}
+                style={[styles.submitBtn, busy && { opacity: 0.6 }]}
                 onPress={handleSubmit}
+                disabled={busy}
+                accessibilityRole="button"
               >
-                <Text style={styles.submitBtnText}>Sign In →</Text>
+                <Text style={styles.submitBtnText}>{busy ? "Signing in…" : "Sign In →"}</Text>
               </TouchableOpacity>
+
+              <View style={styles.dividerRow}>
+                <View style={styles.dividerLine} />
+                <Text style={styles.dividerText}>or</Text>
+                <View style={styles.dividerLine} />
+              </View>
+
+              <TouchableOpacity
+                activeOpacity={0.85}
+                style={styles.demoBtn}
+                onPress={handleDemo}
+                accessibilityRole="button"
+                accessibilityLabel={`Explore the demo as a ${role}`}
+              >
+                <Ionicons name="play-circle-outline" size={18} color="#CCFF00" />
+                <Text style={styles.demoBtnText}>Explore the demo as a {role}</Text>
+              </TouchableOpacity>
+              <Text style={styles.demoHint}>No account needed. Uses sample projects and courses.</Text>
             </View>
 
             {/* FOOTER */}
@@ -425,6 +473,62 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: "800",
     color: "#000000",
+  },
+  errorBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: "rgba(239, 68, 68, 0.1)",
+    borderColor: "rgba(239, 68, 68, 0.35)",
+    borderWidth: 1,
+    borderRadius: 12,
+    padding: 10,
+    marginTop: 4,
+  },
+  errorText: {
+    flex: 1,
+    fontSize: 12,
+    lineHeight: 17,
+    color: "#FCA5A5",
+    fontWeight: "600",
+  },
+  dividerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    marginTop: 18,
+  },
+  dividerLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: "#1E2638",
+  },
+  dividerText: {
+    fontSize: 12,
+    color: "#64748B",
+  },
+  demoBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    height: 48,
+    borderRadius: 9999,
+    borderWidth: 1,
+    borderColor: "rgba(204, 255, 0, 0.4)",
+    backgroundColor: "rgba(204, 255, 0, 0.06)",
+    marginTop: 14,
+  },
+  demoBtnText: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: "#CCFF00",
+  },
+  demoHint: {
+    fontSize: 11,
+    color: "#64748B",
+    textAlign: "center",
+    marginTop: 8,
   },
   footerRow: {
     flexDirection: "row",

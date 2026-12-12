@@ -1,6 +1,15 @@
 import React, { useEffect, useState } from "react";
-import { GraduationCap, Plus, BookOpen, Award, Trash2, RefreshCw, Play } from "lucide-react";
+import {
+  GraduationCap,
+  Plus,
+  BookOpen,
+  Award,
+  Trash2,
+  RefreshCw,
+  Play,
+} from "lucide-react";
 import { fetchCourses, createCourse, deleteCourse } from "@/lib/workspace";
+import { toEmbedUrl, validateCourse } from "@/lib/validation";
 
 export default function MentorCourses() {
   const [courses, setCourses] = useState([]);
@@ -10,6 +19,8 @@ export default function MentorCourses() {
   const [level, setLevel] = useState("Core");
   const [summary, setSummary] = useState("");
   const [videoUrl, setVideoUrl] = useState("");
+  const [courseErrs, setCourseErrs] = useState({});
+  const [creating, setCreating] = useState(false);
 
   const loadCourses = async () => {
     try {
@@ -30,15 +41,26 @@ export default function MentorCourses() {
 
   const handleAddCourse = async (e) => {
     e.preventDefault();
-    if (!title.trim()) return;
-
-    const created = await createCourse({
+    if (creating) return;
+    const v = {
       title: title.trim(),
+      summary: summary.trim(),
+      videoUrl: videoUrl.trim(),
+      mentor: "",
+    };
+    const errs = validateCourse(v);
+    setCourseErrs(errs);
+    if (Object.keys(errs).length) return;
+
+    setCreating(true);
+    const created = await createCourse({
+      title: v.title,
       level,
-      summary: summary.trim() || "Mastering advanced engineering architecture.",
-      videoUrl: videoUrl.trim() || undefined,
-      mentor: "Elena Rostova (Lead Mentor)",
+      summary: v.summary || "Mastering advanced engineering architecture.",
+      videoUrl: v.videoUrl ? toEmbedUrl(v.videoUrl) : undefined,
+      mentor: v.mentor || "Elena Rostova (Lead Mentor)",
     });
+    setCreating(false);
 
     setCourses([created, ...courses]);
     setTitle("");
@@ -48,6 +70,7 @@ export default function MentorCourses() {
   };
 
   const handleDelete = async (id) => {
+    if (!window.confirm("Delete this course? This cannot be undone.")) return;
     await deleteCourse(id);
     setCourses(courses.filter((c) => c.id !== id));
   };
@@ -65,13 +88,17 @@ export default function MentorCourses() {
             </span>
           </div>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Create video masterclasses, configure curriculum lessons, and issue student completion diplomas.
+            Create video masterclasses, configure curriculum lessons, and issue
+            student completion diplomas.
           </p>
         </div>
 
         <div className="flex items-center space-x-2">
           <button
-            onClick={() => setShowAddModal(true)}
+            onClick={() => {
+              setCourseErrs({});
+              setShowAddModal(true);
+            }}
             className="flex items-center space-x-1.5 px-3 py-1.5 rounded-xl bg-primary text-[#08090A] text-xs font-black shadow-sm shadow-primary/20 hover:opacity-90 transition-all"
           >
             <Plus className="w-3.5 h-3.5" />
@@ -83,7 +110,9 @@ export default function MentorCourses() {
             className="p-2 rounded-xl bg-[#0E1015] border border-white/[0.08] text-muted-foreground hover:text-foreground transition-colors"
             title="Refresh Courses"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin text-primary" : ""}`} />
+            <RefreshCw
+              className={`w-3.5 h-3.5 ${loading ? "animate-spin text-primary" : ""}`}
+            />
           </button>
         </div>
       </div>
@@ -108,15 +137,21 @@ export default function MentorCourses() {
                 </button>
               </div>
 
-              <h3 className="text-xs font-bold text-foreground mt-2 font-display leading-snug">{c.title}</h3>
-              <p className="text-[11px] text-muted-foreground mt-1 leading-relaxed">{c.summary}</p>
+              <h3 className="text-xs font-bold text-foreground mt-2 font-display leading-snug">
+                {c.title}
+              </h3>
+              <p className="text-[11px] text-muted-foreground mt-1 leading-relaxed">
+                {c.summary}
+              </p>
             </div>
 
             <div className="space-y-2 pt-2 border-t border-white/[0.06]">
               <div className="flex items-center justify-between text-[11px] text-muted-foreground font-semibold">
                 <span className="flex items-center space-x-1">
                   <BookOpen className="w-3 h-3 text-primary" />
-                  <span>{c.lessonsCount || (c.lessons?.length || 2)} Video Lessons</span>
+                  <span>
+                    {c.lessonsCount || c.lessons?.length || 2} Video Lessons
+                  </span>
                 </span>
                 <span className="flex items-center space-x-1 text-primary">
                   <Award className="w-3 h-3" />
@@ -139,6 +174,7 @@ export default function MentorCourses() {
       {showAddModal && (
         <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 z-50">
           <form
+            noValidate
             onSubmit={handleAddCourse}
             className="bg-[#0E1015] border border-white/[0.08] rounded-2xl p-5 w-full max-w-md space-y-3 shadow-2xl"
           >
@@ -147,19 +183,30 @@ export default function MentorCourses() {
             </h3>
 
             <div>
-              <label className="text-[10px] font-bold text-muted-foreground mb-1 block">Course Title</label>
+              <label className="text-[10px] font-bold text-muted-foreground mb-1 block">
+                Course Title
+              </label>
               <input
                 type="text"
                 required
                 placeholder="e.g. Full-Stack WebGPU Masterclass"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
+                aria-invalid={!!courseErrs.title}
+                maxLength={100}
                 className="w-full px-3 py-1.5 rounded-xl bg-[#141720] border border-white/[0.08] text-xs text-foreground focus:outline-none focus:border-primary"
               />
+              {courseErrs.title && (
+                <p className="mt-1 text-[11px] font-semibold text-rose-400">
+                  {courseErrs.title}
+                </p>
+              )}
             </div>
 
             <div>
-              <label className="text-[10px] font-bold text-muted-foreground mb-1 block">Level Tag</label>
+              <label className="text-[10px] font-bold text-muted-foreground mb-1 block">
+                Level Tag
+              </label>
               <select
                 value={level}
                 onChange={(e) => setLevel(e.target.value)}
@@ -172,25 +219,42 @@ export default function MentorCourses() {
             </div>
 
             <div>
-              <label className="text-[10px] font-bold text-muted-foreground mb-1 block">Video Embed URL (YouTube/MP4)</label>
+              <label className="text-[10px] font-bold text-muted-foreground mb-1 block">
+                Video Embed URL (YouTube/MP4)
+              </label>
               <input
                 type="url"
                 placeholder="e.g. https://www.youtube.com/watch?v=..."
                 value={videoUrl}
                 onChange={(e) => setVideoUrl(e.target.value)}
+                aria-invalid={!!courseErrs.videoUrl}
                 className="w-full px-3 py-1.5 rounded-xl bg-[#141720] border border-white/[0.08] text-xs text-foreground focus:outline-none focus:border-primary"
               />
+              {courseErrs.videoUrl && (
+                <p className="mt-1 text-[11px] font-semibold text-rose-400">
+                  {courseErrs.videoUrl}
+                </p>
+              )}
             </div>
 
             <div>
-              <label className="text-[10px] font-bold text-muted-foreground mb-1 block">Course Summary</label>
+              <label className="text-[10px] font-bold text-muted-foreground mb-1 block">
+                Course Summary
+              </label>
               <textarea
                 rows={2}
                 placeholder="Key takeaways and curriculum topics..."
                 value={summary}
                 onChange={(e) => setSummary(e.target.value)}
+                aria-invalid={!!courseErrs.summary}
+                maxLength={500}
                 className="w-full px-3 py-1.5 rounded-xl bg-[#141720] border border-white/[0.08] text-xs text-foreground focus:outline-none focus:border-primary resize-none"
               />
+              {courseErrs.summary && (
+                <p className="mt-1 text-[11px] font-semibold text-rose-400">
+                  {courseErrs.summary}
+                </p>
+              )}
             </div>
 
             <div className="flex space-x-2 pt-1.5">
@@ -203,9 +267,10 @@ export default function MentorCourses() {
               </button>
               <button
                 type="submit"
+                disabled={creating}
                 className="flex-1 py-1.5 rounded-xl bg-primary text-[#08090A] text-xs font-black shadow-sm shadow-primary/20 hover:opacity-90"
               >
-                Publish Masterclass →
+                {creating ? "Publishing..." : "Publish Masterclass →"}
               </button>
             </div>
           </form>

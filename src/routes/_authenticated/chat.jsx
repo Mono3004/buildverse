@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { AppShell, Loading, PageHead } from "@/components/app/AppShell";
 import { supabase } from "@/integrations/supabase/client";
 import { useSessionUser } from "@/lib/session";
+import { demoChat } from "@/lib/demoData";
 import {
   fetchMemberships,
   fetchMentorMentees,
@@ -10,7 +11,15 @@ import {
   getCustomChannels,
   createCustomChannel,
 } from "@/lib/workspace";
-import { MessageSquare, Users, Sparkles, Send, Plus, Hash, UserCheck } from "lucide-react";
+import {
+  MessageSquare,
+  Users,
+  Sparkles,
+  Send,
+  Plus,
+  Hash,
+  UserCheck,
+} from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/chat")({
   head: () => ({
@@ -37,16 +46,16 @@ function Room({ profile, room, roomTitle }) {
   useEffect(() => {
     let active = true;
 
-    // 1. First load from local storage
+    // 1. First load from local storage, else start the room with demo messages
+    let initial = demoChat(room);
     try {
       const saved = localStorage.getItem(localKey);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          setMessages(parsed);
-        }
-      }
-    } catch {}
+      const parsed = saved ? JSON.parse(saved) : null;
+      if (Array.isArray(parsed) && parsed.length > 0) initial = parsed;
+    } catch {
+      /* storage unavailable */
+    }
+    setMessages(initial);
 
     // 2. Fetch from Supabase
     void supabase
@@ -60,7 +69,9 @@ function Room({ profile, room, roomTitle }) {
           setMessages(data);
           try {
             localStorage.setItem(localKey, JSON.stringify(data));
-          } catch {}
+          } catch {
+            /* storage unavailable */
+          }
         }
       });
 
@@ -68,7 +79,12 @@ function Room({ profile, room, roomTitle }) {
       .channel(`chat:${room}`, { config: { presence: { key: profile.id } } })
       .on(
         "postgres_changes",
-        { event: "INSERT", schema: "public", table: "chat_messages", filter: `room=eq.${room}` },
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "chat_messages",
+          filter: `room=eq.${room}`,
+        },
         (payload) => {
           const next = payload.new;
           setMessages((prev) => {
@@ -76,10 +92,12 @@ function Room({ profile, room, roomTitle }) {
             const updated = [...prev, next];
             try {
               localStorage.setItem(localKey, JSON.stringify(updated));
-            } catch {}
+            } catch {
+              /* storage unavailable */
+            }
             return updated;
           });
-        }
+        },
       )
       .on("presence", { event: "sync" }, () => {
         setOnline(Object.keys(channel.presenceState()).length || 1);
@@ -120,18 +138,31 @@ function Room({ profile, room, roomTitle }) {
       const updated = [...prev, newMsg];
       try {
         localStorage.setItem(localKey, JSON.stringify(updated));
-      } catch {}
+      } catch {
+        /* storage unavailable */
+      }
       return updated;
     });
 
     try {
-      await supabase.from("chat_messages").insert({
-        room,
-        body,
-        author_id: profile.id,
-        author_name: profile.display_name || "Engineer",
-        author_color: "#ccff00",
-      });
+      const { data } = await supabase
+        .from("chat_messages")
+        .insert({
+          room,
+          body,
+          author_id: profile.id,
+          author_name: profile.display_name || "Engineer",
+          author_color: "#ccff00",
+        })
+        .select()
+        .single();
+      // swap the local copy for the saved row so the realtime echo isn't shown twice
+      if (data)
+        setMessages((prev) =>
+          prev
+            .filter((m) => m.id !== data.id)
+            .map((m) => (m.id === newMsg.id ? data : m)),
+        );
     } catch {
       /* Fallback local message sync */
     }
@@ -145,7 +176,9 @@ function Room({ profile, room, roomTitle }) {
             <span className="text-primary font-black">#</span>
             <span>{roomTitle || room}</span>
           </h2>
-          <p className="text-xs text-muted-foreground mt-0.5">Realtime persistent chat • Active sync</p>
+          <p className="text-xs text-muted-foreground mt-0.5">
+            Realtime persistent chat • Active sync
+          </p>
         </div>
         <span className="flex items-center gap-1.5 rounded-full bg-primary/10 border border-primary/30 px-3.5 py-1 text-xs font-bold text-primary">
           <span className="size-2 animate-pulse rounded-full bg-primary" />
@@ -157,9 +190,12 @@ function Room({ profile, room, roomTitle }) {
         {messages.length === 0 && (
           <div className="p-8 text-center rounded-2xl border border-dashed border-primary/25 bg-surface-elevated/20">
             <Sparkles className="w-6 h-6 text-primary mx-auto mb-2" />
-            <p className="text-xs font-bold text-foreground">Welcome to #{roomTitle || room}!</p>
+            <p className="text-xs font-bold text-foreground">
+              Welcome to #{roomTitle || room}!
+            </p>
             <p className="text-[11px] text-muted-foreground mt-1">
-              Start the discussion. All messages sync in real time across the workspace.
+              Start the discussion. All messages sync in real time across the
+              workspace.
             </p>
           </div>
         )}
@@ -167,7 +203,10 @@ function Room({ profile, room, roomTitle }) {
         {messages.map((m) => {
           const mine = m.author_id === profile.id;
           return (
-            <div key={m.id} className={`flex ${mine ? "justify-end" : "justify-start"}`}>
+            <div
+              key={m.id}
+              className={`flex ${mine ? "justify-end" : "justify-start"}`}
+            >
               <div
                 className={`max-w-[75%] rounded-2xl px-4 py-3 shadow-md ${
                   mine
@@ -181,7 +220,9 @@ function Room({ profile, room, roomTitle }) {
                   </p>
                 )}
                 <p className="text-xs leading-relaxed break-words">{m.body}</p>
-                <p className={`mt-1.5 text-[10px] ${mine ? "text-black/60 text-right font-bold" : "text-muted-foreground"}`}>
+                <p
+                  className={`mt-1.5 text-[10px] ${mine ? "text-black/60 text-right font-bold" : "text-muted-foreground"}`}
+                >
                   {new Date(m.created_at || Date.now()).toLocaleTimeString([], {
                     hour: "2-digit",
                     minute: "2-digit",
@@ -194,17 +235,22 @@ function Room({ profile, room, roomTitle }) {
         <div ref={bottom} />
       </div>
 
-      <form onSubmit={send} className="flex gap-2 border-t border-border p-4 bg-surface-elevated/40">
+      <form
+        onSubmit={send}
+        className="flex gap-2 border-t border-border p-4 bg-surface-elevated/40"
+      >
         <input
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           placeholder={`Message #${roomTitle || room}...`}
           aria-label="Message"
+          maxLength={2000}
           className="flex-1 rounded-2xl border border-primary/20 bg-background px-4 py-2.5 text-xs text-foreground outline-none focus:border-primary transition-colors"
         />
         <button
           type="submit"
-          className="rounded-2xl bg-primary px-5 py-2.5 text-xs font-black text-black transition-transform hover:scale-105 flex items-center space-x-1.5 shadow-lg shadow-primary/20"
+          disabled={!draft.trim()}
+          className="rounded-2xl bg-primary px-5 py-2.5 text-xs font-black text-black transition-transform hover:scale-105 flex items-center space-x-1.5 shadow-lg shadow-primary/20 disabled:opacity-50 disabled:hover:scale-100"
         >
           <Send className="w-3.5 h-3.5" />
           <span>Send</span>
@@ -226,6 +272,7 @@ function ChatPage() {
   // CREATE CHANNEL MODAL STATE
   const [isCreatingChannel, setIsCreatingChannel] = useState(false);
   const [newChannelName, setNewChannelName] = useState("");
+  const [channelError, setChannelError] = useState("");
 
   useEffect(() => {
     if (!profile) return;
@@ -236,7 +283,9 @@ function ChatPage() {
     fetchWorkspaceUsers().then((users) => {
       if (Array.isArray(users)) {
         // Filter out current user from direct messages list
-        const others = users.filter((u) => u.email !== profile.email && u.id !== profile.id);
+        const others = users.filter(
+          (u) => u.email !== profile.email && u.id !== profile.id,
+        );
         setRegisteredUsers(others);
       }
     });
@@ -244,12 +293,17 @@ function ChatPage() {
 
   const handleCreateChannelSubmit = (e) => {
     e.preventDefault();
-    if (!newChannelName.trim()) return;
-    const created = createCustomChannel(newChannelName.trim());
+    const name = newChannelName.trim();
+    if (name.length < 2 || name.length > 40 || !/[a-z0-9]/i.test(name))
+      return setChannelError(
+        "Channel name must be 2–40 characters and include a letter or number.",
+      );
+    setChannelError("");
+    const created = createCustomChannel(name);
     if (created) {
       setCustomChannels(getCustomChannels());
       setRoom(created);
-      setRoomTitle(newChannelName.trim());
+      setRoomTitle(created);
       setNewChannelName("");
       setIsCreatingChannel(false);
     }
@@ -298,6 +352,7 @@ function ChatPage() {
                 onClick={() => setIsCreatingChannel(true)}
                 className="p-1 rounded-lg bg-primary/10 hover:bg-primary/20 text-primary border border-primary/30 transition-colors"
                 title="Create New Channel"
+                aria-label="Create New Channel"
               >
                 <Plus className="w-3 h-3" />
               </button>
@@ -305,7 +360,9 @@ function ChatPage() {
 
             {customChannels.length === 0 && groups.length === 0 ? (
               <div className="px-2 py-3 text-center rounded-2xl bg-surface-elevated/30 border border-border/50">
-                <p className="text-[11px] text-muted-foreground">No custom channels created yet.</p>
+                <p className="text-[11px] text-muted-foreground">
+                  No custom channels created yet.
+                </p>
                 <button
                   onClick={() => setIsCreatingChannel(true)}
                   className="mt-2 text-xs font-bold text-primary hover:underline"
@@ -334,7 +391,9 @@ function ChatPage() {
                   </li>
                 ))}
                 {groups.map((g) => {
-                  const key = g.group_key || g.group_name?.toLowerCase().replace(/\s+/g, "-");
+                  const key =
+                    g.group_key ||
+                    g.group_name?.toLowerCase().replace(/\s+/g, "-");
                   return (
                     <li key={g.id || key}>
                       <button
@@ -365,7 +424,9 @@ function ChatPage() {
             </p>
 
             {registeredUsers.length === 0 && mentees.length === 0 ? (
-              <p className="px-2 text-xs text-muted-foreground">No other users registered yet.</p>
+              <p className="px-2 text-xs text-muted-foreground">
+                No other users registered yet.
+              </p>
             ) : (
               <ul className="space-y-1">
                 {registeredUsers.map((u) => {
@@ -385,7 +446,10 @@ function ChatPage() {
                       >
                         <div className="relative shrink-0">
                           <img
-                            src={u.avatar || "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=60"}
+                            src={
+                              u.avatar ||
+                              "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=60"
+                            }
                             alt={u.name}
                             className="w-5 h-5 rounded-full object-cover border border-primary/30"
                           />
@@ -404,7 +468,12 @@ function ChatPage() {
 
                 {/* If mentees exist and are not already in users list */}
                 {mentees
-                  .filter((m) => !registeredUsers.some((u) => u.id === m.id || u.name === m.name))
+                  .filter(
+                    (m) =>
+                      !registeredUsers.some(
+                        (u) => u.id === m.id || u.name === m.name,
+                      ),
+                  )
                   .map((m) => {
                     const menteeRoom = `mentee-${m.name?.toLowerCase().replace(/\s+/g, "-") || m.id}`;
                     return (
@@ -448,12 +517,20 @@ function ChatPage() {
               <span>Create New Squad Channel</span>
             </h3>
             <p className="text-xs text-muted-foreground mt-1">
-              Create a real discussion room for your team or specific project topic.
+              Create a real discussion room for your team or specific project
+              topic.
             </p>
 
-            <form onSubmit={handleCreateChannelSubmit} className="mt-5 space-y-4">
+            <form
+              onSubmit={handleCreateChannelSubmit}
+              noValidate
+              className="mt-5 space-y-4"
+            >
               <div>
-                <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-1">
+                <label
+                  htmlFor="channel-name"
+                  className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-1"
+                >
                   Channel Name
                 </label>
                 <div className="relative">
@@ -461,20 +538,41 @@ function ChatPage() {
                     #
                   </span>
                   <input
+                    id="channel-name"
                     type="text"
                     required
+                    autoFocus
+                    maxLength={40}
                     placeholder="e.g. distributed-systems"
                     value={newChannelName}
-                    onChange={(e) => setNewChannelName(e.target.value)}
-                    className="w-full rounded-2xl border border-primary/30 bg-background pl-8 pr-4 py-2.5 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary"
+                    onChange={(e) => {
+                      setNewChannelName(e.target.value);
+                      setChannelError("");
+                    }}
+                    aria-invalid={!!channelError}
+                    aria-describedby={
+                      channelError ? "channel-name-err" : undefined
+                    }
+                    className="w-full rounded-2xl border border-primary/30 bg-background pl-8 pr-4 py-2.5 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary aria-[invalid=true]:border-destructive"
                   />
                 </div>
+                {channelError && (
+                  <p
+                    id="channel-name-err"
+                    className="mt-1 text-xs text-destructive"
+                  >
+                    {channelError}
+                  </p>
+                )}
               </div>
 
               <div className="flex items-center justify-end space-x-3 pt-2">
                 <button
                   type="button"
-                  onClick={() => setIsCreatingChannel(false)}
+                  onClick={() => {
+                    setIsCreatingChannel(false);
+                    setChannelError("");
+                  }}
                   className="px-4 py-2 rounded-2xl text-xs font-bold text-muted-foreground hover:text-foreground bg-surface-elevated transition-colors"
                 >
                   Cancel

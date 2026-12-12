@@ -1,13 +1,6 @@
 import React, { useState } from "react";
-import {
-  Image,
-  Modal,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { Image, Modal, ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
+import { Text } from "../components/AppText";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useFocusEffect } from "@react-navigation/native";
 import { Ionicons } from "@expo/vector-icons";
@@ -158,7 +151,7 @@ export default function HomeScreen({ navigation }) {
                   View telemetry, pending student PR reviews, and assigned mentees.
                 </Text>
               </View>
-              <Text style={{ fontSize: 12, fontWeight: "800", color: colors.amber }}>Open Telemetry →</Text>
+              <Text style={{ fontSize: 12, fontWeight: "800", color: colors.amber }}>Open Dashboard →</Text>
             </View>
           </TouchableOpacity>
         ) : null}

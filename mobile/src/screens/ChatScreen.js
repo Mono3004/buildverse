@@ -1,19 +1,11 @@
 import React, { useState, useEffect } from "react";
-import {
-  Image,
-  Modal,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { Image, Modal, ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
+import { Text, TextInput } from "../components/AppText";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import GlassCard from "../components/GlassCard";
 import CustomButton from "../components/CustomButton";
-import { fetchUsersApi } from "../lib/api";
+import { fetchUsersApi, getCurrentUserSession } from "../lib/api";
 import { fetchMentees } from "../lib/workspaceData";
 import { darkColors, lightColors, theme, useThemeMode } from "../theme";
 
@@ -63,7 +55,9 @@ export default function ChatScreen({ route, navigation }) {
         if (!isMounted) return;
 
         const combinedUsers = [];
-        const seenEmails = new Set();
+        // Seed with your own email so you never appear in your own contact list.
+        const myEmail = getCurrentUserSession()?.user?.email?.toLowerCase();
+        const seenEmails = new Set(myEmail ? [myEmail] : []);
 
         if (Array.isArray(usersData)) {
           usersData.forEach((u) => {
@@ -96,8 +90,8 @@ export default function ChatScreen({ route, navigation }) {
           id: u.id || `u_${idx}`,
           name: u.name,
           email: u.email,
-          time: "LIVE",
-          text: u.role === "mentor" ? "Lead Mentor • Ready for PR code review" : "Student Engineer in workspace",
+          time: "",
+          text: u.role === "mentor" ? "Mentor · Ask for help or a code review" : "Student · Tap to start a chat",
           online: true,
           avatar: u.avatar || `https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150`,
           isGroup: false,
@@ -274,7 +268,7 @@ export default function ChatScreen({ route, navigation }) {
               buildverse<Text style={{ color: "#CCFF00" }}>.</Text>
             </Text>
             <Text style={{ fontSize: 11, color: "#94A3B8", marginTop: 2 }}>
-              Workspace Realtime Chat & Squads
+              Message mentors, classmates and your groups
             </Text>
           </View>
           <View style={styles.headerRightRow}>
@@ -333,7 +327,7 @@ export default function ChatScreen({ route, navigation }) {
                 <View>
                   <Text style={[styles.messagesHeading, { color: "#F8FAFC" }]}>Active Conversations</Text>
                   <Text style={{ fontSize: 11, color: "#94A3B8", marginTop: 2 }}>
-                    Real registered members & created squads
+                    People and groups you can message
                   </Text>
                 </View>
                 <TouchableOpacity

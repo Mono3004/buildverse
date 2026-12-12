@@ -1,10 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
-export function Reveal({
-  children,
-  delay = 0,
-  className = "",
-}) {
+export function Reveal({ children, delay = 0, className = "" }) {
   const ref = useRef(null);
   const [visible, setVisible] = useState(false);
 

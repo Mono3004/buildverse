@@ -1,13 +1,6 @@
-import React, { useState } from "react";
-import {
-  Alert,
-  Modal,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import React, { useEffect, useState } from "react";
+import { Alert, Modal, ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
+import { Text } from "../../components/AppText";
 import { Ionicons } from "@expo/vector-icons";
 import GlassCard from "../../components/GlassCard";
 import { approveReview, fetchReviews, getReviews } from "../../lib/workspaceData";
@@ -222,7 +215,7 @@ export default function MentorReviewsScreen({ navigation }) {
                         onPress={() => handleApprove(r.id)}
                       >
                         <Ionicons name="checkmark-circle" size={14} color="#08090A" />
-                        <Text style={styles.approveBtnText}>Approve PR ✓</Text>
+                        <Text style={styles.approveBtnText}>Approve PR</Text>
                       </TouchableOpacity>
                       <TouchableOpacity
                         activeOpacity={0.8}

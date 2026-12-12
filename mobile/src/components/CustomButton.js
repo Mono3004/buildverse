@@ -1,5 +1,6 @@
 import React from "react";
-import { ActivityIndicator, StyleSheet, Text, TouchableOpacity } from "react-native";
+import { ActivityIndicator, StyleSheet, TouchableOpacity } from "react-native";
+import { Text } from "./AppText";
 import { darkColors, lightColors, theme, useThemeMode } from "../theme";
 
 export default function CustomButton({

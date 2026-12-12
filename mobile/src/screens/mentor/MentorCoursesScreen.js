@@ -1,15 +1,6 @@
 import React, { useState } from "react";
-import {
-  Alert,
-  Linking,
-  Modal,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { Alert, Linking, Modal, ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
+import { Text, TextInput } from "../../components/AppText";
 import { Ionicons } from "@expo/vector-icons";
 import GlassCard from "../../components/GlassCard";
 import { createCourse, deleteCourse, fetchCourses, getCourses } from "../../lib/workspaceData";
@@ -106,7 +97,7 @@ export default function MentorCoursesScreen({ navigation }) {
           onPress={() => setShowAddModal(true)}
         >
           <Ionicons name="add-circle" size={16} color="#08090A" />
-          <Text style={styles.createCourseBtnText}>+ Create Masterclass Course</Text>
+          <Text style={styles.createCourseBtnText}>Create Masterclass Course</Text>
         </TouchableOpacity>
 
         {/* COURSES LIST / EMPTY STATE */}

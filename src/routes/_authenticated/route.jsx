@@ -22,7 +22,10 @@ export const Route = createFileRoute("/_authenticated")({
       if (token) {
         try {
           const parsed = storedUser ? JSON.parse(storedUser) : null;
-          user = parsed || { id: "demo_user", email: "elias.thorne@buildverse.io" };
+          user = parsed || {
+            id: "demo_user",
+            email: "elias.thorne@buildverse.io",
+          };
         } catch {
           user = { id: "demo_user", email: "elias.thorne@buildverse.io" };
         }

@@ -34,7 +34,8 @@ export function ContributionGraph({ resolvedDates }) {
       const date = new Date(start);
       date.setDate(start.getDate() + i);
       const count = date > today ? 0 : (counts.get(dayKey(date)) ?? 0);
-      const level = count === 0 ? 0 : count < 2 ? 1 : count < 4 ? 2 : count < 7 ? 3 : 4;
+      const level =
+        count === 0 ? 0 : count < 2 ? 1 : count < 4 ? 2 : count < 7 ? 3 : 4;
       cells.push({ date, count, level });
     }
     const out = [];
@@ -70,8 +71,8 @@ export function ContributionGraph({ resolvedDates }) {
             {total.toLocaleString()} issues resolved in the last year
           </h2>
           <p className="mt-1 text-xs text-muted-foreground">
-            Current streak: {streak} day{streak === 1 ? "" : "s"} · every square is an issue you
-            closed
+            Current streak: {streak} day{streak === 1 ? "" : "s"} · every square
+            is an issue you closed
           </p>
         </div>
         <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
@@ -80,7 +81,9 @@ export function ContributionGraph({ resolvedDates }) {
             <span
               key={o}
               className="size-3 rounded-[3px]"
-              style={{ backgroundColor: `color-mix(in oklab, var(--primary) ${o * 100}%, var(--surface-elevated))` }}
+              style={{
+                backgroundColor: `color-mix(in oklab, var(--primary) ${o * 100}%, var(--surface-elevated))`,
+              }}
             />
           ))}
           More

@@ -13,7 +13,12 @@ import {
   RefreshCw,
   Sparkles,
 } from "lucide-react";
-import { fetchUsersApi, createUserApi, updateUserRoleApi, deleteUserApi } from "@/lib/workspace";
+import {
+  fetchUsersApi,
+  createUserApi,
+  updateUserRoleApi,
+  deleteUserApi,
+} from "@/lib/workspace";
 
 export default function AdminUsers() {
   const [users, setUsers] = useState([]);
@@ -67,7 +72,12 @@ export default function AdminUsers() {
   };
 
   const handleDeleteUser = async (userId) => {
-    if (!window.confirm("Are you sure you want to permanently delete this user from MongoDB?")) return;
+    if (
+      !window.confirm(
+        "Are you sure you want to permanently delete this user from MongoDB?",
+      )
+    )
+      return;
     try {
       await deleteUserApi(userId);
       setUsers(users.filter((u) => u.id !== userId));
@@ -115,7 +125,8 @@ export default function AdminUsers() {
             User Governance & RBAC
           </h1>
           <p className="text-xs text-muted-foreground mt-1">
-            Real dynamic user directory querying MongoDB collection <code className="text-primary font-mono text-[11px]">users</code>.
+            Real dynamic user directory querying MongoDB collection{" "}
+            <code className="text-primary font-mono text-[11px]">users</code>.
           </p>
         </div>
 
@@ -124,7 +135,9 @@ export default function AdminUsers() {
             onClick={loadUsers}
             className="flex items-center space-x-2 px-4 py-2.5 rounded-2xl bg-surface-elevated border border-border text-foreground text-xs font-bold hover:border-primary/50 transition-colors shadow-sm"
           >
-            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin text-primary" : ""}`} />
+            <RefreshCw
+              className={`w-4 h-4 ${loading ? "animate-spin text-primary" : ""}`}
+            />
             <span>Refresh</span>
           </button>
 
@@ -179,12 +192,16 @@ export default function AdminUsers() {
         {loading ? (
           <div className="p-12 text-center space-y-3">
             <RefreshCw className="w-6 h-6 animate-spin text-primary mx-auto" />
-            <p className="text-xs text-muted-foreground">Streaming users from MongoDB...</p>
+            <p className="text-xs text-muted-foreground">
+              Streaming users from MongoDB...
+            </p>
           </div>
         ) : filteredUsers.length === 0 ? (
           <div className="p-12 text-center space-y-3">
             <Users className="w-10 h-10 text-primary mx-auto opacity-60" />
-            <h3 className="text-sm font-bold text-foreground">No Users Match Criteria</h3>
+            <h3 className="text-sm font-bold text-foreground">
+              No Users Match Criteria
+            </h3>
             <p className="text-xs text-muted-foreground max-w-sm mx-auto">
               No registered members found in MongoDB for this filter.
             </p>
@@ -215,21 +232,31 @@ export default function AdminUsers() {
                     roleLower === "admin"
                       ? "bg-rose-500/10 text-rose-400 border-rose-500/30"
                       : roleLower === "mentor"
-                      ? "bg-amber-500/10 text-amber-400 border-amber-500/30"
-                      : "bg-primary/10 text-primary border-primary/30";
+                        ? "bg-amber-500/10 text-amber-400 border-amber-500/30"
+                        : "bg-primary/10 text-primary border-primary/30";
 
                   return (
-                    <tr key={u.id} className="hover:bg-surface-elevated/50 transition-colors">
+                    <tr
+                      key={u.id}
+                      className="hover:bg-surface-elevated/50 transition-colors"
+                    >
                       <td className="px-5 py-4">
                         <div className="flex items-center space-x-3">
                           <img
-                            src={u.avatar || `https://api.dicebear.com/7.x/bottts/svg?seed=${u.email}`}
+                            src={
+                              u.avatar ||
+                              `https://api.dicebear.com/7.x/bottts/svg?seed=${u.email}`
+                            }
                             alt={u.name}
                             className="w-10 h-10 rounded-full bg-border object-cover border border-border"
                           />
                           <div>
-                            <p className="font-bold text-foreground text-sm">{u.name}</p>
-                            <p className="text-[11px] text-muted-foreground font-mono">{u.email}</p>
+                            <p className="font-bold text-foreground text-sm">
+                              {u.name}
+                            </p>
+                            <p className="text-[11px] text-muted-foreground font-mono">
+                              {u.email}
+                            </p>
                           </div>
                         </div>
                       </td>
@@ -238,7 +265,9 @@ export default function AdminUsers() {
                           <div className="flex items-center space-x-2">
                             <select
                               value={u.role}
-                              onChange={(e) => handleUpdateRole(u.id, e.target.value)}
+                              onChange={(e) =>
+                                handleUpdateRole(u.id, e.target.value)
+                              }
                               className="px-2.5 py-1 rounded-lg bg-surface-elevated border border-primary text-xs font-bold text-foreground focus:outline-none"
                             >
                               <option value="student">Student</option>
@@ -270,7 +299,9 @@ export default function AdminUsers() {
                         </span>
                       </td>
                       <td className="px-5 py-4 text-muted-foreground font-mono text-[11px]">
-                        {u.createdAt ? new Date(u.createdAt).toLocaleDateString() : "Active"}
+                        {u.createdAt
+                          ? new Date(u.createdAt).toLocaleDateString()
+                          : "Active"}
                       </td>
                       <td className="px-5 py-4 text-right">
                         <div className="flex items-center justify-end space-x-2">
@@ -318,7 +349,9 @@ export default function AdminUsers() {
 
             <form onSubmit={handleAddUser} className="space-y-4">
               <div>
-                <label className="text-xs font-bold text-foreground mb-1 block">Full Name</label>
+                <label className="text-xs font-bold text-foreground mb-1 block">
+                  Full Name
+                </label>
                 <input
                   type="text"
                   required
@@ -330,7 +363,9 @@ export default function AdminUsers() {
               </div>
 
               <div>
-                <label className="text-xs font-bold text-foreground mb-1 block">Email Address</label>
+                <label className="text-xs font-bold text-foreground mb-1 block">
+                  Email Address
+                </label>
                 <input
                   type="email"
                   required
@@ -342,7 +377,9 @@ export default function AdminUsers() {
               </div>
 
               <div>
-                <label className="text-xs font-bold text-foreground mb-1 block">Initial Password</label>
+                <label className="text-xs font-bold text-foreground mb-1 block">
+                  Initial Password
+                </label>
                 <input
                   type="password"
                   placeholder="Defaults to password123"
@@ -353,7 +390,9 @@ export default function AdminUsers() {
               </div>
 
               <div>
-                <label className="text-xs font-bold text-foreground mb-1 block">Platform Role</label>
+                <label className="text-xs font-bold text-foreground mb-1 block">
+                  Platform Role
+                </label>
                 <select
                   value={newRole}
                   onChange={(e) => setNewRole(e.target.value)}

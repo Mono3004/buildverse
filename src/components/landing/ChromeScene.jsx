@@ -1,14 +1,45 @@
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Environment, Float, MeshTransmissionMaterial, OrbitControls } from "@react-three/drei";
-import { Vector3 } from "three";
+import {
+  Environment,
+  Float,
+  Lightformer,
+  MeshTransmissionMaterial,
+} from "@react-three/drei";
+
+// Layout coords are authored for a ~9.6-unit-wide view; x is stretched to the real viewport width.
+const LAYOUT_WIDTH = 9.6;
+const X_LIMIT = 4.8;
+const Y_LIMIT = 3.2;
+
+function useSpread() {
+  const width = useThree((s) => s.viewport.width);
+  return Math.max(0.5, width / LAYOUT_WIDTH);
+}
 
 export const DEFAULT_OBJECTS = [
   { id: "knot-1", kind: "knot", position: [-3.2, 1.35, -0.5], scale: 0.92 },
   { id: "blob-1", kind: "blob", position: [3.15, 1.05, 0.4], scale: 1.12 },
-  { id: "spikes-1", kind: "spikes", position: [-2.85, -1.65, -0.8], scale: 0.82 },
+  {
+    id: "spikes-1",
+    kind: "spikes",
+    position: [-2.85, -1.65, -0.8],
+    scale: 0.82,
+  },
   { id: "ring-1", kind: "ring", position: [2.95, -1.75, -0.4], scale: 0.86 },
-  { id: "capsule-1", kind: "capsule", position: [-1.45, 2.35, -1.4], scale: 0.86 },
+  {
+    id: "capsule-1",
+    kind: "capsule",
+    position: [-1.45, 2.35, -1.4],
+    scale: 0.86,
+  },
   { id: "pearl-1", kind: "pearl", position: [1.35, -2.5, 0.4], scale: 0.48 },
   { id: "pearl-2", kind: "pearl", position: [-3.75, -0.25, 0.6], scale: 0.36 },
   { id: "knot-2", kind: "knot", position: [1.75, 2.55, -1.6], scale: 0.52 },
@@ -18,7 +49,12 @@ export const DEFAULT_OBJECTS = [
 
 function Chrome({ rough = 0.02 }) {
   return (
-    <meshStandardMaterial color="#e8ecf0" metalness={1} roughness={rough} envMapIntensity={2.2} />
+    <meshStandardMaterial
+      color="#e8ecf0"
+      metalness={1}
+      roughness={rough}
+      envMapIntensity={2.2}
+    />
   );
 }
 
@@ -69,7 +105,10 @@ function Spikes() {
       const rad = Math.sqrt(1 - y * y);
       const theta = i * Math.PI * (3 - Math.sqrt(5));
       const p = [Math.cos(theta) * rad, y, Math.sin(theta) * rad];
-      out.push({ p, r: [Math.atan2(p[2], p[1]) + Math.PI / 2, 0, -Math.atan2(p[0], p[1])] });
+      out.push({
+        p,
+        r: [Math.atan2(p[2], p[1]) + Math.PI / 2, 0, -Math.atan2(p[0], p[1])],
+      });
     }
     return out;
   }, []);
@@ -81,12 +120,20 @@ function Spikes() {
     <group ref={ref}>
       <mesh>
         <sphereGeometry args={[0.86, 48, 48]} />
-        <meshStandardMaterial color="#f4f6f8" metalness={0.25} roughness={0.35} />
+        <meshStandardMaterial
+          color="#f4f6f8"
+          metalness={0.25}
+          roughness={0.35}
+        />
       </mesh>
       {spikes.map((s, i) => (
         <mesh key={i} position={s.p} rotation={s.r}>
           <coneGeometry args={[0.08, 0.42, 10]} />
-          <meshStandardMaterial color="#fbfcfd" metalness={0.2} roughness={0.3} />
+          <meshStandardMaterial
+            color="#fbfcfd"
+            metalness={0.2}
+            roughness={0.3}
+          />
         </mesh>
       ))}
     </group>
@@ -157,7 +204,11 @@ function Coil() {
   return (
     <group ref={ref}>
       {[0, 1, 2, 3].map((i) => (
-        <mesh key={i} position={[0, i * 0.32 - 0.48, 0]} rotation={[Math.PI / 2, 0, i * 0.5]}>
+        <mesh
+          key={i}
+          position={[0, i * 0.32 - 0.48, 0]}
+          rotation={[Math.PI / 2, 0, i * 0.5]}
+        >
           <torusGeometry args={[0.8 - i * 0.06, 0.1, 24, 90]} />
           <meshStandardMaterial
             color={i % 2 ? "#f6f8fa" : "#e6ebf0"}
@@ -193,22 +244,15 @@ const FLOAT_SETTINGS = {
   coil: [1.3, 0.45, 1],
 };
 
-function SceneItem({
-  obj,
-  placing,
-  active,
-  hovered,
-  onGrab,
-  onHover,
-}) {
+function SceneItem({ obj, spread, placing, active, hovered, onGrab, onHover }) {
   const Shape = SHAPES[obj.kind];
   const [f0, f1, f2] = FLOAT_SETTINGS[obj.kind];
   const boost = hovered || active ? 1.14 : 1;
 
   const content = (
     <group
-      position={obj.position}
-      scale={obj.scale * boost}
+      position={[obj.position[0] * spread, obj.position[1], obj.position[2]]}
+      scale={obj.scale * boost * Math.max(0.6, Math.min(1, spread))}
       onPointerDown={placing ? (e) => onGrab(e, obj.id) : undefined}
       onPointerOver={(e) => {
         e.stopPropagation();
@@ -245,6 +289,7 @@ function Rig({ enabled, children }) {
 function Dragger({
   dragId,
   objects,
+  spread,
   placing,
   onPick,
   onRelease,
@@ -263,7 +308,7 @@ function Dragger({
 
       for (const obj of objects) {
         const v = viewport.getCurrentViewport(camera, [0, 0, obj.position[2]]);
-        const px = obj.position[0] / (v.width / 2);
+        const px = (obj.position[0] * spread) / (v.width / 2);
         const py = obj.position[1] / (v.height / 2);
         const distance = Math.hypot(pointer.x - px, pointer.y - py);
         if (distance < nearestDistance) {
@@ -286,22 +331,78 @@ function Dragger({
       canvas.removeEventListener("pointercancel", onRelease);
       window.removeEventListener("pointerup", onRelease);
     };
-  }, [camera, gl.domElement, objects, onPick, onRelease, placing, pointer.x, pointer.y, viewport]);
+  }, [
+    camera,
+    gl.domElement,
+    objects,
+    spread,
+    onPick,
+    onRelease,
+    placing,
+    pointer,
+    viewport,
+  ]);
 
   useFrame(() => {
     if (!dragId) return;
     const target = objects.find((obj) => obj.id === dragId);
     const z = target?.position[2] ?? 0;
     const v = viewport.getCurrentViewport(camera, [0, 0, z]);
-    const next = new Vector3((pointer.x * v.width) / 2, (pointer.y * v.height) / 2, z);
-    onMove(Math.max(-5.8, Math.min(5.8, next.x)), Math.max(-3.7, Math.min(3.7, next.y)));
+    const x = (pointer.x * v.width) / 2 / spread;
+    const y = (pointer.y * v.height) / 2;
+    onMove(
+      Math.max(-X_LIMIT, Math.min(X_LIMIT, x)),
+      Math.max(-Y_LIMIT, Math.min(Y_LIMIT, y)),
+    );
   });
   return null;
+}
+
+function Objects({
+  objects,
+  placing,
+  dragId,
+  hovered,
+  onGrab,
+  onHover,
+  onPick,
+  onRelease,
+  onMove,
+}) {
+  const spread = useSpread();
+  return (
+    <>
+      <Rig enabled={!placing}>
+        {objects.map((o) => (
+          <SceneItem
+            key={o.id}
+            obj={o}
+            spread={spread}
+            placing={placing}
+            active={dragId === o.id}
+            hovered={hovered === o.id}
+            onGrab={onGrab}
+            onHover={onHover}
+          />
+        ))}
+      </Rig>
+      <Dragger
+        dragId={dragId}
+        objects={objects}
+        spread={spread}
+        placing={placing}
+        onPick={onPick}
+        onRelease={onRelease}
+        onMove={onMove}
+      />
+    </>
+  );
 }
 
 export default function ChromeScene({
   objects,
   placing = false,
+  active = true,
   onChange,
 }) {
   const [dragId, setDragId] = useState(null);
@@ -320,8 +421,12 @@ export default function ChromeScene({
   const handleMove = useCallback(
     (x, y) => {
       if (!dragId || !onChange) return;
+      const cur = objects.find((o) => o.id === dragId);
+      if (cur && cur.position[0] === x && cur.position[1] === y) return;
       onChange(
-        objects.map((o) => (o.id === dragId ? { ...o, position: [x, y, o.position[2]] } : o)),
+        objects.map((o) =>
+          o.id === dragId ? { ...o, position: [x, y, o.position[2]] } : o,
+        ),
       );
     },
     [dragId, objects, onChange],
@@ -331,10 +436,14 @@ export default function ChromeScene({
     <Canvas
       camera={{ position: [0, 0, 14], fov: 42 }}
       dpr={[1, 1.8]}
+      frameloop={active ? "always" : "demand"}
       gl={{ antialias: true, alpha: true }}
       className="!touch-none"
       onPointerUp={(e) => {
-        if (e.target instanceof Element && e.target.hasPointerCapture(e.pointerId)) {
+        if (
+          e.target instanceof Element &&
+          e.target.hasPointerCapture(e.pointerId)
+        ) {
           e.target.releasePointerCapture(e.pointerId);
         }
         releaseDrag();
@@ -346,38 +455,48 @@ export default function ChromeScene({
       <ambientLight intensity={0.45} />
       <directionalLight position={[4, 6, 5]} intensity={1.6} />
       <directionalLight position={[-5, -2, -4]} intensity={0.8} color="#9df" />
-      <Suspense fallback={null}>
-        <Rig enabled={!placing}>
-          {objects.map((o) => (
-            <SceneItem
-              key={o.id}
-              obj={o}
-              placing={placing}
-              active={dragId === o.id}
-              hovered={hovered === o.id}
-              onGrab={handleGrab}
-              onHover={setHovered}
-            />
-          ))}
-        </Rig>
-        <Environment preset="studio" />
-      </Suspense>
-      <Dragger
-        dragId={dragId}
+      <Objects
         objects={objects}
         placing={placing}
+        dragId={dragId}
+        hovered={hovered}
+        onGrab={handleGrab}
+        onHover={setHovered}
         onPick={setDragId}
         onRelease={releaseDrag}
         onMove={handleMove}
       />
-      <OrbitControls
-        enabled={!placing}
-        enablePan={false}
-        enableZoom={false}
-        autoRotate={!placing}
-        autoRotateSpeed={0.6}
-        rotateSpeed={0.6}
-      />
+      {/* Local studio lighting: no HDR download, so the scene can't fail on a blocked CDN. */}
+      <Suspense fallback={null}>
+        <Environment resolution={256}>
+          <Lightformer intensity={3} position={[0, 5, -6]} scale={[12, 2, 1]} />
+          <Lightformer
+            intensity={2}
+            position={[-6, 1, 2]}
+            rotation-y={Math.PI / 2}
+            scale={[8, 3, 1]}
+          />
+          <Lightformer
+            intensity={2}
+            position={[6, -1, 2]}
+            rotation-y={-Math.PI / 2}
+            scale={[8, 3, 1]}
+          />
+          <Lightformer
+            intensity={1.2}
+            color="#9df"
+            position={[0, -5, 3]}
+            rotation-x={Math.PI / 2}
+            scale={[10, 4, 1]}
+          />
+          <Lightformer
+            form="ring"
+            intensity={4}
+            position={[3, 3, 6]}
+            scale={2}
+          />
+        </Environment>
+      </Suspense>
     </Canvas>
   );
 }

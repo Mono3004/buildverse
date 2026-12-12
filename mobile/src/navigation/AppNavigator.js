@@ -67,8 +67,8 @@ function StudentTabs({ colors: propColors }) {
         tabBarActiveTintColor: "#CCFF00",
         tabBarInactiveTintColor: colors.muted,
         tabBarLabelStyle: {
-          fontSize: 9,
-          fontWeight: "800",
+          fontSize: 10,
+          fontWeight: "600",
           marginTop: 1,
         },
         tabBarIcon: ({ focused, color }) => {
@@ -105,7 +105,7 @@ function StudentTabs({ colors: propColors }) {
       <StudentTab.Screen
         name="ProjectsTab"
         component={ProjectsScreen}
-        options={{ tabBarLabel: "Repositories" }}
+        options={{ tabBarLabel: "Projects" }}
       />
       <StudentTab.Screen
         name="PortfolioTab"
@@ -120,7 +120,7 @@ function StudentTabs({ colors: propColors }) {
       <StudentTab.Screen
         name="GroupsTab"
         component={StudentGroupsScreen}
-        options={{ tabBarLabel: "Squads" }}
+        options={{ tabBarLabel: "Groups" }}
       />
       <StudentTab.Screen
         name="ProfileTab"
@@ -186,8 +186,8 @@ function MentorTabs({ colors: propColors }) {
         tabBarActiveTintColor: "#CCFF00",
         tabBarInactiveTintColor: colors.muted,
         tabBarLabelStyle: {
-          fontSize: 9,
-          fontWeight: "800",
+          fontSize: 10,
+          fontWeight: "600",
           marginTop: 1,
         },
         tabBarIcon: ({ focused, color }) => {
@@ -217,7 +217,7 @@ function MentorTabs({ colors: propColors }) {
       <MentorTab.Screen
         name="MentorOverviewTab"
         component={MentorOverviewScreen}
-        options={{ tabBarLabel: "Telemetry" }}
+        options={{ tabBarLabel: "Overview" }}
       />
       <MentorTab.Screen
         name="MentorMenteesTab"
@@ -227,12 +227,12 @@ function MentorTabs({ colors: propColors }) {
       <MentorTab.Screen
         name="MentorCoursesTab"
         component={MentorCoursesScreen}
-        options={{ tabBarLabel: "Masterclass" }}
+        options={{ tabBarLabel: "Courses" }}
       />
       <MentorTab.Screen
         name="MentorReviewsTab"
         component={MentorReviewsScreen}
-        options={{ tabBarLabel: "PR Reviews" }}
+        options={{ tabBarLabel: "Reviews" }}
       />
       <MentorTab.Screen
         name="ChatTab"

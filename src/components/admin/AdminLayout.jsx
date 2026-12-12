@@ -12,10 +12,19 @@ import {
   LogOut,
   ArrowLeftRight,
 } from "lucide-react";
-import { fetchProjects, fetchIssues, fetchCourses, fetchUsersApi } from "@/lib/workspace";
+import {
+  fetchProjects,
+  fetchIssues,
+  fetchCourses,
+  fetchUsersApi,
+} from "@/lib/workspace";
 import { supabase } from "@/integrations/supabase/client";
 
-export default function AdminLayout({ children, activeTab = "overview", setActiveTab }) {
+export default function AdminLayout({
+  children,
+  activeTab = "overview",
+  setActiveTab,
+}) {
   const navigate = useNavigate();
   const [searchTerm, setSearchTerm] = useState("");
   const [counts, setCounts] = useState({
@@ -52,7 +61,8 @@ export default function AdminLayout({ children, activeTab = "overview", setActiv
   const handleLogout = async () => {
     localStorage.removeItem("nexus_auth_token");
     localStorage.removeItem("nexus_user");
-    document.cookie = "nexus_session_token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
+    document.cookie =
+      "nexus_session_token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
     try {
       await supabase.auth.signOut();
     } catch {
@@ -62,11 +72,36 @@ export default function AdminLayout({ children, activeTab = "overview", setActiv
   };
 
   const navItems = [
-    { id: "overview", label: "Overview Telemetry", icon: LayoutDashboard, badge: null },
-    { id: "users", label: "User Directory", icon: Users, badge: `${counts.users} Users` },
-    { id: "projects", label: "Project Progress", icon: FolderGit2, badge: `${counts.projects} Repos` },
-    { id: "issues", label: "Bug Tickets", icon: Bug, badge: `${counts.issues} Open` },
-    { id: "courses", label: "Course Curriculum", icon: GraduationCap, badge: `${counts.courses} Tracks` },
+    {
+      id: "overview",
+      label: "Overview Telemetry",
+      icon: LayoutDashboard,
+      badge: null,
+    },
+    {
+      id: "users",
+      label: "User Directory",
+      icon: Users,
+      badge: `${counts.users} Users`,
+    },
+    {
+      id: "projects",
+      label: "Project Progress",
+      icon: FolderGit2,
+      badge: `${counts.projects} Repos`,
+    },
+    {
+      id: "issues",
+      label: "Bug Tickets",
+      icon: Bug,
+      badge: `${counts.issues} Open`,
+    },
+    {
+      id: "courses",
+      label: "Course Curriculum",
+      icon: GraduationCap,
+      badge: `${counts.courses} Tracks`,
+    },
     { id: "settings", label: "System Config", icon: Settings, badge: null },
   ];
 
@@ -77,7 +112,10 @@ export default function AdminLayout({ children, activeTab = "overview", setActiv
         <div>
           {/* BRAND LOGO HEADER */}
           <div className="flex items-center space-x-3 px-2 py-3 mb-6 border-b border-border">
-            <Link to="/" className="font-display text-xl font-bold tracking-tight">
+            <Link
+              to="/"
+              className="font-display text-xl font-bold tracking-tight"
+            >
               buildverse<span className="text-primary">.</span>
             </Link>
             <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
@@ -91,7 +129,9 @@ export default function AdminLayout({ children, activeTab = "overview", setActiv
               <span className="relative flex h-2.5 w-2.5">
                 <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
               </span>
-              <span className="text-xs font-semibold text-muted-foreground">MongoDB Status</span>
+              <span className="text-xs font-semibold text-muted-foreground">
+                MongoDB Status
+              </span>
             </div>
             <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
               LIVE
@@ -114,13 +154,17 @@ export default function AdminLayout({ children, activeTab = "overview", setActiv
                   }`}
                 >
                   <div className="flex items-center space-x-2.5">
-                    <Icon className={`w-4 h-4 ${isActive ? "text-primary-foreground" : "text-muted-foreground"}`} />
+                    <Icon
+                      className={`w-4 h-4 ${isActive ? "text-primary-foreground" : "text-muted-foreground"}`}
+                    />
                     <span>{item.label}</span>
                   </div>
                   {item.badge && (
                     <span
                       className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full ${
-                        isActive ? "bg-black/20 text-primary-foreground" : "bg-border text-muted-foreground"
+                        isActive
+                          ? "bg-black/20 text-primary-foreground"
+                          : "bg-border text-muted-foreground"
                       }`}
                     >
                       {item.badge}
@@ -142,8 +186,12 @@ export default function AdminLayout({ children, activeTab = "overview", setActiv
                 className="w-8 h-8 rounded-full border border-primary/40 object-cover"
               />
               <div>
-                <p className="text-xs font-bold text-foreground leading-none font-display">Elena Rostova</p>
-                <p className="text-[10px] font-semibold text-muted-foreground mt-0.5">Super Admin</p>
+                <p className="text-xs font-bold text-foreground leading-none font-display">
+                  Elena Rostova
+                </p>
+                <p className="text-[10px] font-semibold text-muted-foreground mt-0.5">
+                  Super Admin
+                </p>
               </div>
             </div>
           </div>

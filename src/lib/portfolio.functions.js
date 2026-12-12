@@ -3,7 +3,9 @@ import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
 export const getPublicPortfolio = createServerFn({ method: "GET" })
-  .validator((input) => z.object({ slug: z.string().min(1).max(64) }).parse(input))
+  .validator((input) =>
+    z.object({ slug: z.string().min(1).max(64) }).parse(input),
+  )
   .handler(async ({ data }) => {
     const key = process.env.SUPABASE_PUBLISHABLE_KEY ?? "";
     const supabasePublic = createClient(process.env.SUPABASE_URL ?? "", key, {
@@ -11,7 +13,10 @@ export const getPublicPortfolio = createServerFn({ method: "GET" })
       global: {
         fetch: (input, init) => {
           const h = new Headers(init?.headers);
-          if (key.startsWith("sb_") && h.get("Authorization") === `Bearer ${key}`) {
+          if (
+            key.startsWith("sb_") &&
+            h.get("Authorization") === `Bearer ${key}`
+          ) {
             h.delete("Authorization");
           }
           h.set("apikey", key);
@@ -22,7 +27,9 @@ export const getPublicPortfolio = createServerFn({ method: "GET" })
 
     const { data: portfolio } = await supabasePublic
       .from("portfolios")
-      .select("user_id, slug, headline, bio, location, accent, website, github, published_at")
+      .select(
+        "user_id, slug, headline, bio, location, accent, website, github, published_at",
+      )
       .eq("slug", data.slug)
       .eq("published", true)
       .maybeSingle();
@@ -43,5 +50,9 @@ export const getPublicPortfolio = createServerFn({ method: "GET" })
         .maybeSingle(),
     ]);
 
-    return { portfolio, items: items ?? [], name: profile?.display_name ?? "Nexus member" };
+    return {
+      portfolio,
+      items: items ?? [],
+      name: profile?.display_name ?? "Nexus member",
+    };
   });

@@ -12,12 +12,35 @@ import {
   LogOut,
   ArrowLeftRight,
 } from "lucide-react";
-import { fetchProjects, fetchIssues, fetchCourses, fetchUsersApi } from "@/lib/workspace";
+import {
+  fetchProjects,
+  fetchIssues,
+  fetchCourses,
+  fetchUsersApi,
+} from "@/lib/workspace";
 import { supabase } from "@/integrations/supabase/client";
 
-export default function AdminLayout({ children, activeTab = "overview", setActiveTab }) {
+export default function AdminLayout({
+  children,
+  activeTab = "overview",
+  setActiveTab,
+}) {
   const navigate = useNavigate();
   const [searchTerm, setSearchTerm] = useState("");
+  const sessionUser = (() => {
+    try {
+      return JSON.parse(localStorage.getItem("nexus_user") || "{}");
+    } catch {
+      return {};
+    }
+  })();
+
+  // On mobile the sidebar stacks above the content, so jump to it after switching.
+  const goToTab = (id) => {
+    setActiveTab?.(id);
+    if (window.innerWidth < 768)
+      document.querySelector("main")?.scrollIntoView({ behavior: "smooth" });
+  };
   const [counts, setCounts] = useState({
     projects: 0,
     issues: 0,
@@ -52,7 +75,8 @@ export default function AdminLayout({ children, activeTab = "overview", setActiv
   const handleLogout = async () => {
     localStorage.removeItem("nexus_auth_token");
     localStorage.removeItem("nexus_user");
-    document.cookie = "nexus_session_token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
+    document.cookie =
+      "nexus_session_token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
     try {
       await supabase.auth.signOut();
     } catch {
@@ -62,11 +86,36 @@ export default function AdminLayout({ children, activeTab = "overview", setActiv
   };
 
   const navItems = [
-    { id: "overview", label: "Overview Telemetry", icon: LayoutDashboard, badge: null },
-    { id: "users", label: "User Directory", icon: Users, badge: `${counts.users} Users` },
-    { id: "projects", label: "Project Progress", icon: FolderGit2, badge: `${counts.projects} Repos` },
-    { id: "issues", label: "Bug Tickets", icon: Bug, badge: `${counts.issues} Open` },
-    { id: "courses", label: "Course Curriculum", icon: GraduationCap, badge: `${counts.courses} Tracks` },
+    {
+      id: "overview",
+      label: "Overview Telemetry",
+      icon: LayoutDashboard,
+      badge: null,
+    },
+    {
+      id: "users",
+      label: "User Directory",
+      icon: Users,
+      badge: `${counts.users} Users`,
+    },
+    {
+      id: "projects",
+      label: "Project Progress",
+      icon: FolderGit2,
+      badge: `${counts.projects} Repos`,
+    },
+    {
+      id: "issues",
+      label: "Bug Tickets",
+      icon: Bug,
+      badge: `${counts.issues} Open`,
+    },
+    {
+      id: "courses",
+      label: "Course Curriculum",
+      icon: GraduationCap,
+      badge: `${counts.courses} Tracks`,
+    },
     { id: "settings", label: "System Config", icon: Settings, badge: null },
   ];
 
@@ -77,7 +126,10 @@ export default function AdminLayout({ children, activeTab = "overview", setActiv
         <div>
           {/* BRAND LOGO HEADER */}
           <div className="flex items-center space-x-3 px-2 py-3 mb-6 border-b border-border">
-            <Link to="/" className="font-display text-xl font-bold tracking-tight">
+            <Link
+              to="/"
+              className="font-display text-xl font-bold tracking-tight"
+            >
               buildverse<span className="text-primary">.</span>
             </Link>
             <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
@@ -91,7 +143,9 @@ export default function AdminLayout({ children, activeTab = "overview", setActiv
               <span className="relative flex h-2.5 w-2.5">
                 <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
               </span>
-              <span className="text-xs font-semibold text-muted-foreground">MongoDB Status</span>
+              <span className="text-xs font-semibold text-muted-foreground">
+                MongoDB Status
+              </span>
             </div>
             <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
               LIVE
@@ -106,7 +160,8 @@ export default function AdminLayout({ children, activeTab = "overview", setActiv
               return (
                 <button
                   key={item.id}
-                  onClick={() => setActiveTab && setActiveTab(item.id)}
+                  onClick={() => goToTab(item.id)}
+                  aria-current={isActive ? "page" : undefined}
                   className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-xs font-semibold transition-all ${
                     isActive
                       ? "bg-primary text-primary-foreground font-extrabold shadow-md shadow-primary/20 scale-[1.02]"
@@ -114,13 +169,17 @@ export default function AdminLayout({ children, activeTab = "overview", setActiv
                   }`}
                 >
                   <div className="flex items-center space-x-2.5">
-                    <Icon className={`w-4 h-4 ${isActive ? "text-primary-foreground" : "text-muted-foreground"}`} />
+                    <Icon
+                      className={`w-4 h-4 ${isActive ? "text-primary-foreground" : "text-muted-foreground"}`}
+                    />
                     <span>{item.label}</span>
                   </div>
                   {item.badge && (
                     <span
                       className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full ${
-                        isActive ? "bg-black/20 text-primary-foreground" : "bg-border text-muted-foreground"
+                        isActive
+                          ? "bg-black/20 text-primary-foreground"
+                          : "bg-border text-muted-foreground"
                       }`}
                     >
                       {item.badge}
@@ -142,8 +201,14 @@ export default function AdminLayout({ children, activeTab = "overview", setActiv
                 className="w-8 h-8 rounded-full border border-primary/40 object-cover"
               />
               <div>
-                <p className="text-xs font-bold text-foreground leading-none font-display">Elena Rostova</p>
-                <p className="text-[10px] font-semibold text-muted-foreground mt-0.5">Super Admin</p>
+                <p className="text-xs font-bold text-foreground leading-none font-display">
+                  {sessionUser.display_name ||
+                    sessionUser.name ||
+                    "Elena Rostova"}
+                </p>
+                <p className="text-[10px] font-semibold text-muted-foreground mt-0.5">
+                  Super Admin
+                </p>
               </div>
             </div>
           </div>
@@ -178,13 +243,28 @@ export default function AdminLayout({ children, activeTab = "overview", setActiv
                 placeholder="Search system telemetry..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key !== "Enter") return;
+                  const q = searchTerm.trim().toLowerCase();
+                  const hit = navItems.find((n) =>
+                    n.label.toLowerCase().includes(q),
+                  );
+                  goToTab(hit && q ? hit.id : "users");
+                }}
+                aria-label="Search"
                 className="w-full pl-9 pr-4 py-1.5 rounded-full bg-surface-elevated border border-border text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary"
               />
             </div>
           </div>
 
           <div className="flex items-center space-x-3">
-            <button className="p-2 rounded-xl bg-surface-elevated border border-border text-muted-foreground hover:text-foreground relative">
+            <button
+              type="button"
+              onClick={() => goToTab("issues")}
+              aria-label="Notifications"
+              title="Notifications"
+              className="p-2 rounded-xl bg-surface-elevated border border-border text-muted-foreground hover:text-foreground relative"
+            >
               <Bell className="w-4 h-4" />
               <span className="absolute top-1 right-1 size-2 rounded-full bg-primary" />
             </button>

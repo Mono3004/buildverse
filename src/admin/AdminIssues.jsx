@@ -1,6 +1,22 @@
 import React, { useEffect, useState } from "react";
-import { Bug, Plus, CheckCircle2, Trash2, Search, Filter, RefreshCw, AlertCircle, Clock, Check } from "lucide-react";
-import { fetchIssues, createIssue, setIssueResolved, deleteIssue } from "@/lib/workspace";
+import {
+  Bug,
+  Plus,
+  CheckCircle2,
+  Trash2,
+  Search,
+  Filter,
+  RefreshCw,
+  AlertCircle,
+  Clock,
+  Check,
+} from "lucide-react";
+import {
+  fetchIssues,
+  createIssue,
+  setIssueResolved,
+  deleteIssue,
+} from "@/lib/workspace";
 
 export default function AdminIssues() {
   const [issues, setIssues] = useState([]);
@@ -29,20 +45,35 @@ export default function AdminIssues() {
   }, []);
 
   const filteredIssues = issues.filter(
-    (i) => filterPriority === "all" || (i.priority || "").toLowerCase() === filterPriority.toLowerCase()
+    (i) =>
+      filterPriority === "all" ||
+      (i.priority || "").toLowerCase() === filterPriority.toLowerCase(),
   );
+
+  const [titleError, setTitleError] = useState("");
+  const [creating, setCreating] = useState(false);
 
   const handleCreateIssue = async (e) => {
     e.preventDefault();
-    if (!title.trim()) return;
+    if (creating) return;
+    const t = title.trim();
+    const err = !t
+      ? "Issue title is required."
+      : t.length < 3 || t.length > 120
+        ? "Title must be 3-120 characters."
+        : "";
+    setTitleError(err);
+    if (err) return;
 
+    setCreating(true);
     const newIssue = await createIssue("admin", {
-      title: title.trim(),
+      title: t,
       priority,
       status: "todo",
       assignee: "Elias Thorne",
     });
 
+    setCreating(false);
     setIssues([newIssue, ...issues]);
     setTitle("");
     setShowAddModal(false);
@@ -59,12 +90,13 @@ export default function AdminIssues() {
               status: !currentResolved ? "done" : "todo",
               resolved_at: !currentResolved ? new Date().toISOString() : null,
             }
-          : i
-      )
+          : i,
+      ),
     );
   };
 
   const handleDelete = async (id) => {
+    if (!window.confirm("Delete this ticket? This cannot be undone.")) return;
     await deleteIssue(id);
     setIssues(issues.filter((i) => i.id !== id));
   };
@@ -78,7 +110,8 @@ export default function AdminIssues() {
             Bug & Jira Ticket Tracking
           </h1>
           <p className="text-xs text-muted-foreground mt-1">
-            Manual data sync, issue resolution states, and developer assignments.
+            Manual data sync, issue resolution states, and developer
+            assignments.
           </p>
         </div>
 
@@ -88,12 +121,17 @@ export default function AdminIssues() {
             className="p-2.5 rounded-2xl bg-surface-elevated border border-border text-muted-foreground hover:text-foreground transition-colors flex items-center space-x-1.5 text-xs font-bold"
             title="Refresh Issues"
           >
-            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin text-primary" : ""}`} />
+            <RefreshCw
+              className={`w-4 h-4 ${loading ? "animate-spin text-primary" : ""}`}
+            />
             <span>Sync</span>
           </button>
 
           <button
-            onClick={() => setShowAddModal(true)}
+            onClick={() => {
+              setTitleError("");
+              setShowAddModal(true);
+            }}
             className="px-4 py-2.5 rounded-2xl bg-primary text-primary-foreground text-xs font-black flex items-center space-x-2 shadow-lg shadow-primary/20 hover:scale-105 transition-all"
           >
             <Plus className="w-4 h-4" />
@@ -127,12 +165,18 @@ export default function AdminIssues() {
         {filteredIssues.length === 0 ? (
           <div className="p-12 text-center space-y-3">
             <Bug className="w-12 h-12 text-rose-400 mx-auto opacity-70" />
-            <h3 className="text-base font-bold text-foreground font-display">No Sprint Tickets Found</h3>
+            <h3 className="text-base font-bold text-foreground font-display">
+              No Sprint Tickets Found
+            </h3>
             <p className="text-xs text-muted-foreground max-w-sm mx-auto">
-              Your issue backlog is clear. Log a new engineering ticket to track bug fixes and sprint tasks in MongoDB.
+              Your issue backlog is clear. Log a new engineering ticket to track
+              bug fixes and sprint tasks in MongoDB.
             </p>
             <button
-              onClick={() => setShowAddModal(true)}
+              onClick={() => {
+                setTitleError("");
+                setShowAddModal(true);
+              }}
               className="inline-flex items-center space-x-2 px-5 py-2.5 rounded-2xl bg-primary text-primary-foreground text-xs font-black shadow-lg shadow-primary/20 hover:scale-105 transition-all"
             >
               <Plus className="w-4 h-4" />
@@ -153,12 +197,25 @@ export default function AdminIssues() {
               </thead>
               <tbody className="divide-y divide-border/60">
                 {filteredIssues.map((issue) => (
-                  <tr key={issue.id} className="hover:bg-surface-elevated/50 transition-colors">
+                  <tr
+                    key={issue.id}
+                    className="hover:bg-surface-elevated/50 transition-colors"
+                  >
                     <td className="px-4 py-3.5 font-bold text-foreground">
                       <div className="flex items-center space-x-2">
                         <Bug className="w-4 h-4 text-rose-400 shrink-0" />
-                        <span className="font-mono text-primary text-[11px] shrink-0">[{issue.id}]</span>
-                        <span className={issue.resolved ? "line-through text-muted-foreground" : ""}>{issue.title}</span>
+                        <span className="font-mono text-primary text-[11px] shrink-0">
+                          [{issue.id}]
+                        </span>
+                        <span
+                          className={
+                            issue.resolved
+                              ? "line-through text-muted-foreground"
+                              : ""
+                          }
+                        >
+                          {issue.title}
+                        </span>
                       </div>
                     </td>
                     <td className="px-4 py-3.5">
@@ -167,25 +224,35 @@ export default function AdminIssues() {
                           (issue.priority || "").toLowerCase() === "critical"
                             ? "bg-rose-500/10 text-rose-400 border border-rose-500/20"
                             : (issue.priority || "").toLowerCase() === "high"
-                            ? "bg-amber-500/10 text-amber-400 border border-amber-500/20"
-                            : "bg-primary/10 text-primary border border-primary/20"
+                              ? "bg-amber-500/10 text-amber-400 border border-amber-500/20"
+                              : "bg-primary/10 text-primary border border-primary/20"
                         }`}
                       >
                         {issue.priority || "Medium"}
                       </span>
                     </td>
-                    <td className="px-4 py-3.5 font-medium text-foreground">{issue.assignee || "Elias Thorne"}</td>
+                    <td className="px-4 py-3.5 font-medium text-foreground">
+                      {issue.assignee || "Elias Thorne"}
+                    </td>
                     <td className="px-4 py-3.5">
                       <button
-                        onClick={() => handleToggleResolved(issue.id, issue.resolved)}
+                        onClick={() =>
+                          handleToggleResolved(issue.id, issue.resolved)
+                        }
                         className={`px-2.5 py-1 rounded-xl text-[10px] font-bold flex items-center space-x-1.5 transition-all ${
                           issue.resolved
                             ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
                             : "bg-surface-elevated text-muted-foreground border border-border hover:border-primary/40"
                         }`}
                       >
-                        {issue.resolved ? <Check className="w-3 h-3 text-emerald-400" /> : <Clock className="w-3 h-3" />}
-                        <span>{issue.resolved ? "Resolved ✓" : "In Progress"}</span>
+                        {issue.resolved ? (
+                          <Check className="w-3 h-3 text-emerald-400" />
+                        ) : (
+                          <Clock className="w-3 h-3" />
+                        )}
+                        <span>
+                          {issue.resolved ? "Resolved ✓" : "In Progress"}
+                        </span>
                       </button>
                     </td>
                     <td className="px-4 py-3.5 text-right">
@@ -210,7 +277,9 @@ export default function AdminIssues() {
         <div className="fixed inset-0 bg-background/80 backdrop-blur-sm flex items-center justify-center p-4 z-50">
           <div className="bg-card border border-border rounded-3xl w-full max-w-md p-6 space-y-5 shadow-2xl">
             <div className="flex items-center justify-between border-b border-border pb-3">
-              <h3 className="text-base font-bold text-foreground font-display">Log Bug / Jira Ticket</h3>
+              <h3 className="text-base font-bold text-foreground font-display">
+                Log Bug / Jira Ticket
+              </h3>
               <button
                 onClick={() => setShowAddModal(false)}
                 className="text-xs font-bold text-muted-foreground hover:text-foreground"
@@ -219,21 +288,33 @@ export default function AdminIssues() {
               </button>
             </div>
 
-            <form onSubmit={handleCreateIssue} className="space-y-4">
+            <form noValidate onSubmit={handleCreateIssue} className="space-y-4">
               <div>
-                <label className="text-xs font-bold text-muted-foreground mb-1 block">Issue Title</label>
+                <label className="text-xs font-bold text-muted-foreground mb-1 block">
+                  Issue Title
+                </label>
                 <input
                   type="text"
                   required
                   placeholder="e.g. Setup MongoDB Indexing & Schemas"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
+                  aria-label="Issue title"
+                  maxLength={120}
+                  aria-invalid={!!titleError}
                   className="w-full h-11 px-4 rounded-2xl bg-surface-elevated border border-input text-xs text-foreground focus:border-primary outline-none"
                 />
+                {titleError && (
+                  <p className="mt-1 text-[11px] font-semibold text-rose-400">
+                    {titleError}
+                  </p>
+                )}
               </div>
 
               <div>
-                <label className="text-xs font-bold text-muted-foreground mb-1 block">Priority Level</label>
+                <label className="text-xs font-bold text-muted-foreground mb-1 block">
+                  Priority Level
+                </label>
                 <select
                   value={priority}
                   onChange={(e) => setPriority(e.target.value)}
@@ -256,9 +337,10 @@ export default function AdminIssues() {
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-2xl bg-primary text-primary-foreground text-xs font-black shadow-lg shadow-primary/20"
+                  disabled={creating}
+                  className="px-5 py-2 rounded-2xl bg-primary text-primary-foreground text-xs font-black shadow-lg shadow-primary/20 disabled:opacity-50"
                 >
-                  Log Ticket
+                  {creating ? "Logging..." : "Log Ticket"}
                 </button>
               </div>
             </form>

@@ -6,12 +6,16 @@ export const Route = createFileRoute("/u/$slug")({
   head: ({ loaderData, params }) => {
     if (!loaderData?.portfolio) {
       return {
-        meta: [{ title: "Profile not found — Nexus" }, { name: "robots", content: "noindex" }],
+        meta: [
+          { title: "Profile not found — BuildVerse" },
+          { name: "robots", content: "noindex" },
+        ],
       };
     }
     const name = loaderData.name || params.slug;
     const title = `${name} — ${loaderData.portfolio.headline}`;
-    const description = loaderData.portfolio.bio.slice(0, 155) || `${name}'s work on Nexus.`;
+    const description =
+      loaderData.portfolio.bio.slice(0, 155) || `${name}'s work on BuildVerse.`;
     return {
       meta: [
         { title },
@@ -23,7 +27,9 @@ export const Route = createFileRoute("/u/$slug")({
       ],
     };
   },
-  errorComponent: () => <Shell title="Something went wrong" body="Try refreshing this profile." />,
+  errorComponent: () => (
+    <Shell title="Something went wrong" body="Try refreshing this profile." />
+  ),
   notFoundComponent: () => (
     <Shell title="Profile not found" body="This portfolio isn't published." />
   ),
@@ -36,8 +42,11 @@ function Shell({ title, body }) {
       <div>
         <h1 className="text-2xl font-bold">{title}</h1>
         <p className="mt-2 text-sm text-muted-foreground">{body}</p>
-        <Link to="/" className="mt-6 inline-block text-sm text-primary underline">
-          Back to Nexus
+        <Link
+          to="/"
+          className="mt-6 inline-block text-sm text-primary underline"
+        >
+          Back to BuildVerse
         </Link>
       </div>
     </div>
@@ -49,7 +58,12 @@ function PublicPortfolio() {
   const { slug } = Route.useParams();
 
   if (!portfolio) {
-    return <Shell title="Profile not found" body="This portfolio isn't published yet." />;
+    return (
+      <Shell
+        title="Profile not found"
+        body="This portfolio isn't published yet."
+      />
+    );
   }
 
   const display = name || slug;
@@ -66,7 +80,10 @@ function PublicPortfolio() {
         <header className="rounded-3xl border border-border bg-card p-8">
           <span
             className="grid size-16 place-items-center rounded-2xl text-xl font-bold"
-            style={{ background: `${portfolio.accent}22`, color: portfolio.accent }}
+            style={{
+              background: `${portfolio.accent}22`,
+              color: portfolio.accent,
+            }}
           >
             {display.slice(0, 2).toUpperCase()}
           </span>
@@ -74,16 +91,30 @@ function PublicPortfolio() {
           <p className="mt-1 text-lg" style={{ color: portfolio.accent }}>
             {portfolio.headline}
           </p>
-          {portfolio.bio && <p className="mt-4 max-w-2xl text-muted-foreground">{portfolio.bio}</p>}
+          {portfolio.bio && (
+            <p className="mt-4 max-w-2xl text-muted-foreground">
+              {portfolio.bio}
+            </p>
+          )}
           <div className="mt-5 flex flex-wrap items-center gap-4 text-sm text-muted-foreground">
             {portfolio.location && <span>{portfolio.location}</span>}
             {portfolio.website && (
-              <a href={portfolio.website} target="_blank" rel="noreferrer" className="underline">
+              <a
+                href={portfolio.website}
+                target="_blank"
+                rel="noreferrer"
+                className="underline"
+              >
                 Website
               </a>
             )}
             {portfolio.github && (
-              <a href={portfolio.github} target="_blank" rel="noreferrer" className="underline">
+              <a
+                href={portfolio.github}
+                target="_blank"
+                rel="noreferrer"
+                className="underline"
+              >
                 GitHub
               </a>
             )}
@@ -100,7 +131,10 @@ function PublicPortfolio() {
                   BuildVerse Score
                 </p>
                 <p className="text-xl font-black text-foreground font-display">
-                  1,450 <span className="text-primary text-xs font-bold">GitPoints</span>
+                  1,450{" "}
+                  <span className="text-primary text-xs font-bold">
+                    GitPoints
+                  </span>
                 </p>
               </div>
             </div>
@@ -119,7 +153,9 @@ function PublicPortfolio() {
         <h2 className="mt-10 text-lg font-semibold">Selected work</h2>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           {items.length === 0 && (
-            <p className="text-sm text-muted-foreground">No published work yet.</p>
+            <p className="text-sm text-muted-foreground">
+              No published work yet.
+            </p>
           )}
           {items.map((it) => (
             <article
@@ -167,7 +203,7 @@ function PublicPortfolio() {
         <footer className="mt-12 text-center text-xs text-muted-foreground">
           Published with{" "}
           <Link to="/" className="text-primary underline">
-            Nexus
+            BuildVerse
           </Link>
         </footer>
       </div>

@@ -1,5 +1,7 @@
 import { createMiddleware } from "@tanstack/react-start";
 
-export const attachSupabaseAuth = createMiddleware().server(async ({ next }) => {
-  return next();
-});
+export const attachSupabaseAuth = createMiddleware().server(
+  async ({ next }) => {
+    return next();
+  },
+);

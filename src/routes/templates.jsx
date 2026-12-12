@@ -4,6 +4,7 @@ import { Nav, Footer } from "@/components/landing/Sections";
 import { Sparkles, Layers, ArrowRight, Star } from "lucide-react";
 
 export const Route = createFileRoute("/templates")({
+  head: () => ({ meta: [{ title: "Templates — BuildVerse" }] }),
   component: TemplatesPage,
 });
 
@@ -50,7 +51,10 @@ function TemplatesPage() {
       <section className="py-12 px-6 max-w-7xl mx-auto">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
           {templateList.map((t, idx) => (
-            <div key={idx} className="p-6 rounded-3xl bg-[#121215] border border-[#27272A] flex flex-col justify-between space-y-4">
+            <div
+              key={idx}
+              className="p-6 rounded-3xl bg-[#121215] border border-[#27272A] flex flex-col justify-between space-y-4"
+            >
               <div>
                 <div className="flex items-center justify-between">
                   <span className="text-[10px] font-black uppercase px-2.5 py-1 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/30">
@@ -62,8 +66,12 @@ function TemplatesPage() {
                   </span>
                 </div>
 
-                <h3 className="text-xl font-extrabold text-white mt-4">{t.title}</h3>
-                <p className="text-xs text-zinc-400 mt-2 leading-relaxed">{t.desc}</p>
+                <h3 className="text-xl font-extrabold text-white mt-4">
+                  {t.title}
+                </h3>
+                <p className="text-xs text-zinc-400 mt-2 leading-relaxed">
+                  {t.desc}
+                </p>
               </div>
 
               <div className="pt-4 border-t border-[#27272A]">

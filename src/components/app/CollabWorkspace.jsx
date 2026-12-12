@@ -49,8 +49,15 @@ export function CollabWorkspace({ profile }) {
       .subscribe(async (state) => {
         if (state === "SUBSCRIBED") {
           setStatus("live");
-          await channel.track({ name: profile.display_name, color: profile.color });
-        } else if (state === "CHANNEL_ERROR" || state === "TIMED_OUT" || state === "CLOSED") {
+          await channel.track({
+            name: profile.display_name,
+            color: profile.color,
+          });
+        } else if (
+          state === "CHANNEL_ERROR" ||
+          state === "TIMED_OUT" ||
+          state === "CLOSED"
+        ) {
           setStatus("offline");
         }
       });
@@ -66,8 +73,12 @@ export function CollabWorkspace({ profile }) {
     const t = setInterval(() => {
       const cutoff = Date.now() - 8000;
       setCursors((prev) => {
-        const next = Object.fromEntries(Object.entries(prev).filter(([, c]) => c.at > cutoff));
-        return Object.keys(next).length === Object.keys(prev).length ? prev : next;
+        const next = Object.fromEntries(
+          Object.entries(prev).filter(([, c]) => c.at > cutoff),
+        );
+        return Object.keys(next).length === Object.keys(prev).length
+          ? prev
+          : next;
       });
     }, 3000);
     return () => clearInterval(t);
@@ -129,7 +140,13 @@ export function CollabWorkspace({ profile }) {
     void channelRef.current?.send({
       type: "broadcast",
       event: "cursor",
-      payload: { id: profile.id, name: profile.display_name, color: profile.color, x, y },
+      payload: {
+        id: profile.id,
+        name: profile.display_name,
+        color: profile.color,
+        x,
+        y,
+      },
     });
   };
 
@@ -140,29 +157,49 @@ export function CollabWorkspace({ profile }) {
   };
 
   async function saveDraft() {
-    if (!draft || !draft.body.trim()) return setDraft(null);
+    if (!draft || draft.saving) return;
+    const body = draft.body.trim();
+    if (!body) return setDraft({ ...draft, error: "Comment can't be empty." });
+    setDraft({ ...draft, saving: true, error: "" });
     const { data, error } = await supabase
       .from("workspace_comments")
       .insert({
         author_id: profile.id,
         author_name: profile.display_name,
         author_color: profile.color,
-        body: draft.body.trim(),
+        body,
         x: draft.x,
         y: draft.y,
       })
       .select()
       .single();
-    if (!error && data) {
-      setComments((prev) =>
-        prev.some((c) => c.id === data.id) ? prev : [...prev, data],
+    if (error || !data) {
+      // keep the draft open so the text isn't lost
+      setDraft(
+        (d) =>
+          d && {
+            ...d,
+            saving: false,
+            error: "Could not post comment. Check your connection and retry.",
+          },
       );
+      return;
     }
+    setComments((prev) =>
+      prev.some((c) => c.id === data.id) ? prev : [...prev, data],
+    );
     setDraft(null);
   }
 
   async function toggleResolved(c) {
-    await supabase.from("workspace_comments").update({ resolved: !c.resolved }).eq("id", c.id);
+    const resolved = !c.resolved;
+    setComments((prev) =>
+      prev.map((x) => (x.id === c.id ? { ...x, resolved } : x)),
+    );
+    await supabase
+      .from("workspace_comments")
+      .update({ resolved })
+      .eq("id", c.id);
   }
 
   async function removeComment(c) {
@@ -177,11 +214,13 @@ export function CollabWorkspace({ profile }) {
     <section className="mt-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-xs tracking-widest text-primary uppercase">Live workspace</p>
+          <p className="text-xs tracking-widest text-primary uppercase">
+            Live workspace
+          </p>
           <h2 className="mt-1 text-xl font-semibold">Collaborative board</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Move your pointer — teammates see your cursor. Drop a comment anywhere; everyone gets it
-            instantly.
+            Move your pointer — teammates see your cursor. Drop a comment
+            anywhere; everyone gets it instantly.
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -209,7 +248,9 @@ export function CollabWorkspace({ profile }) {
               setDraft(null);
             }}
             className={`rounded-full px-4 py-2 text-sm font-semibold transition-transform hover:scale-105 ${
-              placing ? "bg-accent text-primary-foreground" : "bg-primary text-primary-foreground"
+              placing
+                ? "bg-accent text-primary-foreground"
+                : "bg-primary text-primary-foreground"
             }`}
           >
             {placing ? "Click the board…" : "+ Comment"}
@@ -248,7 +289,13 @@ export function CollabWorkspace({ profile }) {
               className="pointer-events-none absolute z-20 transition-[left,top] duration-75 ease-linear"
               style={{ left: `${c.x}%`, top: `${c.y}%` }}
             >
-              <svg width="18" height="18" viewBox="0 0 16 16" fill={c.color} aria-hidden>
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 16 16"
+                fill={c.color}
+                aria-hidden
+              >
                 <path d="M0 0l5.6 15.2 2-6.1 6.1-2z" />
               </svg>
               <span
@@ -274,7 +321,10 @@ export function CollabWorkspace({ profile }) {
                 className={`grid size-7 place-items-center rounded-full rounded-bl-none border text-[10px] font-bold text-primary-foreground transition-transform hover:scale-110 ${
                   c.resolved ? "opacity-40" : ""
                 }`}
-                style={{ backgroundColor: c.author_color, borderColor: c.author_color }}
+                style={{
+                  backgroundColor: c.author_color,
+                  borderColor: c.author_color,
+                }}
                 aria-label={`Comment by ${c.author_name}`}
               >
                 {c.author_name.slice(0, 1).toUpperCase()}
@@ -309,26 +359,47 @@ export function CollabWorkspace({ profile }) {
           {draft && (
             <div
               className="absolute z-30 w-60 rounded-2xl border border-primary/50 bg-surface-elevated p-3"
-              style={{ left: `${draft.x}%`, top: `${draft.y}%` }}
+              style={{
+                left: `min(${draft.x}%, calc(100% - 15.5rem))`,
+                top: `min(${draft.y}%, calc(100% - 12.5rem))`,
+              }}
               onClick={(e) => e.stopPropagation()}
             >
               <textarea
                 autoFocus
                 value={draft.body}
-                onChange={(e) => setDraft({ ...draft, body: e.target.value })}
+                onChange={(e) =>
+                  setDraft({ ...draft, body: e.target.value, error: "" })
+                }
+                maxLength={500}
                 placeholder="Leave a comment…"
                 aria-label="New comment"
+                aria-invalid={!!draft.error}
+                aria-describedby={draft.error ? "comment-draft-err" : undefined}
                 className="h-20 w-full resize-none rounded-xl border border-input bg-card p-2 text-sm outline-none focus:border-primary"
               />
+              {draft.error && (
+                <p
+                  id="comment-draft-err"
+                  role="alert"
+                  className="mt-1 text-xs text-destructive"
+                >
+                  {draft.error}
+                </p>
+              )}
               <div className="mt-2 flex justify-end gap-2 text-xs">
-                <button onClick={() => setDraft(null)} className="rounded-full px-3 py-1.5">
+                <button
+                  onClick={() => setDraft(null)}
+                  className="rounded-full px-3 py-1.5"
+                >
                   Cancel
                 </button>
                 <button
                   onClick={saveDraft}
-                  className="rounded-full bg-primary px-3 py-1.5 font-semibold text-primary-foreground"
+                  disabled={draft.saving}
+                  className="rounded-full bg-primary px-3 py-1.5 font-semibold text-primary-foreground disabled:opacity-60"
                 >
-                  Post
+                  {draft.saving ? "Posting…" : "Post"}
                 </button>
               </div>
             </div>
@@ -342,7 +413,9 @@ export function CollabWorkspace({ profile }) {
           </p>
           <ul className="mt-4 max-h-[330px] space-y-3 overflow-y-auto pr-1">
             {comments.length === 0 && (
-              <li className="text-sm text-muted-foreground">No comments yet.</li>
+              <li className="text-sm text-muted-foreground">
+                No comments yet.
+              </li>
             )}
             {comments.map((c) => (
               <li
@@ -362,7 +435,11 @@ export function CollabWorkspace({ profile }) {
                     })}
                   </span>
                 </p>
-                <p className={`mt-1 text-sm ${c.resolved ? "line-through" : ""}`}>{c.body}</p>
+                <p
+                  className={`mt-1 text-sm ${c.resolved ? "line-through" : ""}`}
+                >
+                  {c.body}
+                </p>
               </li>
             ))}
           </ul>

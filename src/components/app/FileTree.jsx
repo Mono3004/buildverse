@@ -8,9 +8,16 @@ function buildTree(files) {
     parts.forEach((part, i) => {
       const isLeaf = i === parts.length - 1;
       const path = parts.slice(0, i + 1).join("/");
-      let next = cursor.children.find((c) => c.name === part && !!c.file === isLeaf);
+      let next = cursor.children.find(
+        (c) => c.name === part && !!c.file === isLeaf,
+      );
       if (!next) {
-        next = { name: part, path, children: [], file: isLeaf ? file : undefined };
+        next = {
+          name: part,
+          path,
+          children: [],
+          file: isLeaf ? file : undefined,
+        };
         cursor.children.push(next);
       }
       cursor = next;
@@ -19,7 +26,10 @@ function buildTree(files) {
   const sort = (nodes) =>
     nodes
       .map((n) => ({ ...n, children: sort(n.children) }))
-      .sort((a, b) => Number(!!a.file) - Number(!!b.file) || a.name.localeCompare(b.name));
+      .sort(
+        (a, b) =>
+          Number(!!a.file) - Number(!!b.file) || a.name.localeCompare(b.name),
+      );
   return sort(root.children);
 }
 
@@ -48,7 +58,10 @@ export function FileTree({ files, activePath, dirtyPaths, onOpen, onDelete }) {
               </span>
               <span className="truncate">{node.name}</span>
               {dirtyPaths.has(node.file.path) && (
-                <span aria-label="unsaved" className="ml-auto size-1.5 shrink-0 rounded-full bg-primary" />
+                <span
+                  aria-label="unsaved"
+                  className="ml-auto size-1.5 shrink-0 rounded-full bg-primary"
+                />
               )}
             </button>
             <button
@@ -65,12 +78,17 @@ export function FileTree({ files, activePath, dirtyPaths, onOpen, onDelete }) {
       return (
         <li key={node.path}>
           <button
-            onClick={() => setCollapsed((p) => ({ ...p, [node.path]: !p[node.path] }))}
+            onClick={() =>
+              setCollapsed((p) => ({ ...p, [node.path]: !p[node.path] }))
+            }
             style={pad}
             aria-expanded={!isClosed}
             className="flex w-full items-center gap-1.5 rounded-lg py-1.5 text-left font-mono text-xs text-foreground/80 hover:bg-surface-elevated/60"
           >
-            <span aria-hidden className={`transition-transform ${isClosed ? "" : "rotate-90"}`}>
+            <span
+              aria-hidden
+              className={`transition-transform ${isClosed ? "" : "rotate-90"}`}
+            >
               ›
             </span>
             <span className="truncate">{node.name}</span>

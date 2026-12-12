@@ -21,13 +21,26 @@ function ProfilePage() {
         location: "San Francisco, CA",
         website: "https://buildverse.io",
         joined: "November 2026",
-        avatar: profile.avatar_url || "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=300",
-        skills: ["React Native", "Node.js", "MongoDB", "Express", "Tailwind CSS", "WebSockets"],
+        avatar:
+          profile.avatar_url ||
+          "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=300",
+        skills: [
+          "React Native",
+          "Node.js",
+          "MongoDB",
+          "Express",
+          "Tailwind CSS",
+          "WebSockets",
+        ],
       }
     : null;
 
   return (
-    <AppShell profile={profile || { id: "demo", display_name: "Alex Chen", color: "#F59E0B" }}>
+    <AppShell
+      profile={
+        profile || { id: "demo", display_name: "Alex Chen", color: "#F59E0B" }
+      }
+    >
       <UserProfile initialUser={userObj} />
     </AppShell>
   );

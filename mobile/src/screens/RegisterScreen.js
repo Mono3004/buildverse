@@ -1,15 +1,6 @@
 import React, { useState } from "react";
-import {
-  Alert,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
+import { Text, TextInput } from "../components/AppText";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useUserRole } from "../context/UserRoleContext";
@@ -61,7 +52,7 @@ export default function RegisterScreen({ navigation }) {
       return;
     }
 
-    setNotice("Creating account in MongoDB...");
+    setNotice("Creating your account…");
     const result = await registerUserApi(fullName.trim(), email.trim(), password.trim(), role);
 
     if (!result.success) {

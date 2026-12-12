@@ -5,7 +5,10 @@ import { cn } from "@/lib/utils";
 
 const ResizablePanelGroup = ({ className, ...props }) => (
   <Group
-    className={cn("flex h-full w-full data-[panel-group-direction=vertical]:flex-col", className)}
+    className={cn(
+      "flex h-full w-full data-[panel-group-direction=vertical]:flex-col",
+      className,
+    )}
     {...props}
   />
 );
@@ -16,7 +19,7 @@ const ResizableHandle = ({
   withHandle,
   className,
   ...props
-} & {
+}: React.ComponentProps<typeof Separator> & {
   withHandle?: boolean;
 }) => (
   <Separator

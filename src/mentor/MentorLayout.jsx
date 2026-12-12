@@ -13,14 +13,33 @@ import {
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 
-export default function MentorLayout({ children, activeTab = "overview", setActiveTab }) {
+export default function MentorLayout({
+  children,
+  activeTab = "overview",
+  setActiveTab,
+}) {
   const navigate = useNavigate();
   const [searchTerm, setSearchTerm] = useState("");
+  const sessionUser = (() => {
+    try {
+      return JSON.parse(localStorage.getItem("nexus_user") || "{}");
+    } catch {
+      return {};
+    }
+  })();
+
+  // On mobile the sidebar stacks above the content, so jump to it after switching.
+  const goToTab = (id) => {
+    setActiveTab?.(id);
+    if (window.innerWidth < 768)
+      document.querySelector("main")?.scrollIntoView({ behavior: "smooth" });
+  };
 
   const handleLogout = async () => {
     localStorage.removeItem("nexus_auth_token");
     localStorage.removeItem("nexus_user");
-    document.cookie = "nexus_session_token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
+    document.cookie =
+      "nexus_session_token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
     try {
       await supabase.auth.signOut();
     } catch {
@@ -30,21 +49,42 @@ export default function MentorLayout({ children, activeTab = "overview", setActi
   };
 
   const navItems = [
-    { id: "overview", label: "Mentor Telemetry", icon: UserCheck, badge: "Live" },
+    {
+      id: "overview",
+      label: "Mentor Telemetry",
+      icon: UserCheck,
+      badge: "Live",
+    },
     { id: "mentees", label: "Assigned Mentees", icon: Users, badge: null },
     { id: "reviews", label: "Code & PR Reviews", icon: Code2, badge: "Queue" },
-    { id: "courses", label: "Academy Masterclasses", icon: GraduationCap, badge: null },
-    { id: "profile", label: "Mentor Profile & 2FA", icon: UserCheck, badge: null },
+    {
+      id: "courses",
+      label: "Academy Masterclasses",
+      icon: GraduationCap,
+      badge: null,
+    },
+    {
+      id: "profile",
+      label: "Mentor Profile & 2FA",
+      icon: UserCheck,
+      badge: null,
+    },
   ];
 
   return (
-    <div className="min-h-screen bg-background text-foreground font-sans flex flex-col md:flex-row mentor-theme" data-theme="mentor">
+    <div
+      className="min-h-screen bg-background text-foreground font-sans flex flex-col md:flex-row mentor-theme"
+      data-theme="mentor"
+    >
       {/* MENTOR SIDEBAR */}
       <aside className="w-full md:w-64 border-r border-border bg-card/70 backdrop-blur-xl p-5 flex flex-col justify-between shrink-0">
         <div>
           {/* BRAND HEADER */}
           <div className="flex items-center space-x-3 px-2 py-3 mb-6 border-b border-border">
-            <Link to="/" className="font-display text-xl font-bold tracking-tight">
+            <Link
+              to="/"
+              className="font-display text-xl font-bold tracking-tight"
+            >
               buildverse<span className="text-primary">.</span>
             </Link>
             <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-primary/15 text-primary border border-primary/30">
@@ -59,7 +99,9 @@ export default function MentorLayout({ children, activeTab = "overview", setActi
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                 <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
               </span>
-              <span className="text-xs font-semibold text-muted-foreground">Office Hours</span>
+              <span className="text-xs font-semibold text-muted-foreground">
+                Office Hours
+              </span>
             </div>
             <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
               AVAILABLE
@@ -74,7 +116,8 @@ export default function MentorLayout({ children, activeTab = "overview", setActi
               return (
                 <button
                   key={item.id}
-                  onClick={() => setActiveTab && setActiveTab(item.id)}
+                  onClick={() => goToTab(item.id)}
+                  aria-current={isActive ? "page" : undefined}
                   className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-xs font-semibold transition-all ${
                     isActive
                       ? "bg-primary text-primary-foreground font-extrabold shadow-md shadow-primary/20 scale-[1.02]"
@@ -82,13 +125,17 @@ export default function MentorLayout({ children, activeTab = "overview", setActi
                   }`}
                 >
                   <div className="flex items-center space-x-2.5">
-                    <Icon className={`w-4 h-4 ${isActive ? "text-primary-foreground" : "text-muted-foreground"}`} />
+                    <Icon
+                      className={`w-4 h-4 ${isActive ? "text-primary-foreground" : "text-muted-foreground"}`}
+                    />
                     <span>{item.label}</span>
                   </div>
                   {item.badge && (
                     <span
                       className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full ${
-                        isActive ? "bg-black/20 text-primary-foreground" : "bg-border text-muted-foreground"
+                        isActive
+                          ? "bg-black/20 text-primary-foreground"
+                          : "bg-border text-muted-foreground"
                       }`}
                     >
                       {item.badge}
@@ -102,9 +149,10 @@ export default function MentorLayout({ children, activeTab = "overview", setActi
 
         {/* BOTTOM USER PROFILE & LOGOUT FOOTER */}
         <div className="pt-4 border-t border-border space-y-3">
-          <div
-            onClick={() => setActiveTab && setActiveTab("profile")}
-            className="flex items-center justify-between px-2 cursor-pointer hover:bg-surface-elevated p-2 rounded-2xl transition-all"
+          <button
+            type="button"
+            onClick={() => goToTab("profile")}
+            className="w-full flex items-center justify-between px-2 cursor-pointer hover:bg-surface-elevated p-2 rounded-2xl transition-all"
             title="Edit Profile & Settings"
           >
             <div className="flex items-center space-x-2.5">
@@ -114,12 +162,20 @@ export default function MentorLayout({ children, activeTab = "overview", setActi
                 className="w-9 h-9 rounded-2xl border border-primary/40 object-cover"
               />
               <div className="text-left">
-                <p className="text-xs font-bold text-foreground leading-none font-display">Elena Rostova</p>
-                <p className="text-[10px] font-semibold text-sky-400 mt-0.5">Lead Systems Mentor</p>
+                <p className="text-xs font-bold text-foreground leading-none font-display">
+                  {sessionUser.display_name ||
+                    sessionUser.name ||
+                    "Elena Rostova"}
+                </p>
+                <p className="text-[10px] font-semibold text-sky-400 mt-0.5">
+                  Lead Systems Mentor
+                </p>
               </div>
             </div>
-            <span className="text-[10px] text-muted-foreground font-bold">Edit →</span>
-          </div>
+            <span className="text-[10px] text-muted-foreground font-bold">
+              Edit →
+            </span>
+          </button>
 
           <Link
             to="/dashboard"
@@ -150,13 +206,28 @@ export default function MentorLayout({ children, activeTab = "overview", setActi
                 placeholder="Search mentees & courses..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key !== "Enter") return;
+                  const q = searchTerm.trim().toLowerCase();
+                  const hit = navItems.find((n) =>
+                    n.label.toLowerCase().includes(q),
+                  );
+                  goToTab(hit && q ? hit.id : "mentees");
+                }}
+                aria-label="Search"
                 className="w-full pl-9 pr-4 py-1.5 rounded-full bg-surface-elevated border border-border text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary"
               />
             </div>
           </div>
 
           <div className="flex items-center space-x-3">
-            <button className="p-2 rounded-xl bg-surface-elevated border border-border text-muted-foreground hover:text-foreground relative">
+            <button
+              type="button"
+              onClick={() => goToTab("reviews")}
+              aria-label="Notifications"
+              title="Notifications"
+              className="p-2 rounded-xl bg-surface-elevated border border-border text-muted-foreground hover:text-foreground relative"
+            >
               <Bell className="w-4 h-4" />
               <span className="absolute top-1 right-1 size-2 rounded-full bg-primary animate-ping" />
               <span className="absolute top-1 right-1 size-2 rounded-full bg-primary" />

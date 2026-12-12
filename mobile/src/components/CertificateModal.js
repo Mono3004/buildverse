@@ -1,5 +1,6 @@
 import React from "react";
-import { Alert, Modal, Share, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Alert, Modal, Share, StyleSheet, TouchableOpacity, View } from "react-native";
+import { Text } from "./AppText";
 import { Ionicons } from "@expo/vector-icons";
 import { darkColors, lightColors, theme, useThemeMode } from "../theme";
 

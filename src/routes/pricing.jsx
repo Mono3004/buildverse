@@ -4,6 +4,7 @@ import { Nav, Footer } from "@/components/landing/Sections";
 import { Check, Sparkles, Zap, Shield, HelpCircle } from "lucide-react";
 
 export const Route = createFileRoute("/pricing")({
+  head: () => ({ meta: [{ title: "Pricing — BuildVerse" }] }),
   component: PricingPage,
 });
 
@@ -57,6 +58,8 @@ function PricingPage() {
       ],
       popular: false,
       cta: "Contact Enterprise Sales",
+      to: "/about",
+      hash: "contact",
     },
   ];
 
@@ -72,31 +75,43 @@ function PricingPage() {
         </div>
 
         <h1 className="text-4xl sm:text-6xl font-black tracking-tight text-white max-w-4xl mx-auto leading-tight font-display">
-          Invest in craft. <span className="text-[#CCFF00]">Scale without limits.</span>
+          Invest in craft.{" "}
+          <span className="text-[#CCFF00]">Scale without limits.</span>
         </h1>
 
         <p className="mt-6 text-base text-zinc-400 max-w-2xl mx-auto leading-relaxed">
-          Choose the tier that fits your engineering scope in Indian Rupees (₹). No hidden fees, instant activation.
+          Choose the tier that fits your engineering scope in Indian Rupees (₹).
+          No hidden fees, instant activation.
         </p>
 
         {/* BILLING TOGGLE */}
         <div className="mt-10 inline-flex items-center p-1.5 rounded-2xl bg-[#0D1117] border border-[#1F2937]">
           <button
+            type="button"
+            aria-pressed={billingCycle === "monthly"}
             onClick={() => setBillingCycle("monthly")}
             className={`px-5 py-2 rounded-xl text-xs font-bold transition-all ${
-              billingCycle === "monthly" ? "bg-[#CCFF00] text-black shadow-md shadow-[#CCFF00]/20 font-extrabold" : "text-zinc-400 hover:text-white"
+              billingCycle === "monthly"
+                ? "bg-[#CCFF00] text-black shadow-md shadow-[#CCFF00]/20 font-extrabold"
+                : "text-zinc-400 hover:text-white"
             }`}
           >
             Monthly Billing
           </button>
           <button
+            type="button"
+            aria-pressed={billingCycle === "annual"}
             onClick={() => setBillingCycle("annual")}
             className={`px-5 py-2 rounded-xl text-xs font-bold transition-all flex items-center space-x-2 ${
-              billingCycle === "annual" ? "bg-[#CCFF00] text-black shadow-md shadow-[#CCFF00]/20 font-extrabold" : "text-zinc-400 hover:text-white"
+              billingCycle === "annual"
+                ? "bg-[#CCFF00] text-black shadow-md shadow-[#CCFF00]/20 font-extrabold"
+                : "text-zinc-400 hover:text-white"
             }`}
           >
             <span>Annual Billing</span>
-            <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-black/30 text-black">Save 20%</span>
+            <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-black/30 text-black">
+              Save 20%
+            </span>
           </button>
         </div>
       </section>
@@ -120,17 +135,30 @@ function PricingPage() {
               )}
 
               <div>
-                <h3 className="text-xl font-extrabold text-white font-display">{plan.name}</h3>
-                <p className="text-xs text-zinc-400 mt-2 min-h-[36px]">{plan.desc}</p>
+                <h3 className="text-xl font-extrabold text-white font-display">
+                  {plan.name}
+                </h3>
+                <p className="text-xs text-zinc-400 mt-2 min-h-[36px]">
+                  {plan.desc}
+                </p>
 
                 <div className="mt-6 mb-8 flex items-baseline">
-                  <span className="text-5xl font-black text-white font-display tracking-tight">{plan.price}</span>
-                  {plan.period && <span className="text-xs text-zinc-400 ml-1.5">{plan.period}</span>}
+                  <span className="text-5xl font-black text-white font-display tracking-tight">
+                    {plan.price}
+                  </span>
+                  {plan.period && (
+                    <span className="text-xs text-zinc-400 ml-1.5">
+                      {plan.period}
+                    </span>
+                  )}
                 </div>
 
                 <div className="space-y-3 pt-6 border-t border-[#1F2937]">
                   {plan.features.map((feat, i) => (
-                    <div key={i} className="flex items-center space-x-3 text-xs text-zinc-300">
+                    <div
+                      key={i}
+                      className="flex items-center space-x-3 text-xs text-zinc-300"
+                    >
                       <div className="p-0.5 rounded-full bg-[#CCFF00]/20 text-[#CCFF00]">
                         <Check className="w-3.5 h-3.5" />
                       </div>
@@ -142,7 +170,8 @@ function PricingPage() {
 
               <div className="mt-8">
                 <Link
-                  to="/register"
+                  to={plan.to || "/register"}
+                  hash={plan.hash}
                   className={`w-full block text-center py-3 rounded-2xl text-xs font-black transition-all ${
                     plan.popular
                       ? "bg-[#CCFF00] text-black shadow-lg shadow-[#CCFF00]/25 hover:bg-[#b8e600] hover:scale-105"

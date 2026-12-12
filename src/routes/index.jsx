@@ -25,10 +25,14 @@ export const Route = createFileRoute("/")({
         content:
           "Lessons, live workshops, bi-directional VS Code Git sync, mentors and a developer community.",
       },
-      { property: "og:title", content: "BuildVerse — Engineering school for people who ship" },
+      {
+        property: "og:title",
+        content: "BuildVerse — Engineering school for people who ship",
+      },
       {
         property: "og:description",
-        content: "Lessons, live workshops, mentors and a live developer community.",
+        content:
+          "Lessons, live workshops, mentors and a live developer community.",
       },
     ],
   }),

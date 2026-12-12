@@ -1,14 +1,27 @@
 import { Reveal, Tag } from "./Reveal";
 
 const perks = [
-  ["End-to-end encrypted secrets", "Vault-grade storage with per-environment scoping."],
+  [
+    "End-to-end encrypted secrets",
+    "Vault-grade storage with per-environment scoping.",
+  ],
   ["Native GitHub & GitLab sync", "Two-way sync for issues, PRs and branches."],
-  ["Realtime collab across teams", "Socket.IO presence, cursors and threaded chat."],
-  ["Portfolio publishing built in", "Turn shipped projects into a live portfolio."],
+  [
+    "Realtime collab across teams",
+    "Socket.IO presence, cursors and threaded chat.",
+  ],
+  [
+    "Portfolio publishing built in",
+    "Turn shipped projects into a live portfolio.",
+  ],
 ];
 
 const messages = [
-  { name: "Anya", time: "2m", text: "Merged the auth refactor — ready for review 🚀" },
+  {
+    name: "Anya",
+    time: "2m",
+    text: "Merged the auth refactor — ready for review 🚀",
+  },
   { name: "Kai", time: "14m", text: "Roadmap for Q3 is up. Take a look?" },
   { name: "Priya", time: "1h", text: "Uploaded new brand assets to Figma." },
 ];
@@ -24,8 +37,9 @@ export function Craft() {
             <span className="text-gradient">code you write</span>
           </h2>
           <p className="mt-4 max-w-md text-muted-foreground">
-            Every pixel is considered. Every interaction, smoothed. The anti-template — editorial,
-            opinionated, and made for people who care about their tools.
+            Every pixel is considered. Every interaction, smoothed. The
+            anti-template — editorial, opinionated, and made for people who care
+            about their tools.
           </p>
           <ul className="mt-8 space-y-3">
             {perks.map(([title, body], i) => (
@@ -50,7 +64,9 @@ export function Craft() {
             <div className="flex items-center justify-between">
               <div>
                 <p className="font-display text-lg font-semibold">Nova Team</p>
-                <p className="text-xs text-muted-foreground">12 members · Active now</p>
+                <p className="text-xs text-muted-foreground">
+                  12 members · Active now
+                </p>
               </div>
               <div className="flex -space-x-2">
                 {["A", "K", "P", "M"].map((c) => (
@@ -70,7 +86,8 @@ export function Craft() {
                   className="rounded-2xl border border-border bg-surface-elevated p-4 transition-transform hover:-translate-y-0.5"
                 >
                   <p className="text-xs text-accent">
-                    {m.name} <span className="text-muted-foreground">· {m.time}</span>
+                    {m.name}{" "}
+                    <span className="text-muted-foreground">· {m.time}</span>
                   </p>
                   <p className="mt-1.5 text-sm">{m.text}</p>
                 </div>

@@ -13,7 +13,13 @@ import {
   RefreshCw,
   Sparkles,
 } from "lucide-react";
-import { fetchUsersApi, createUserApi, updateUserRoleApi, deleteUserApi } from "@/lib/workspace";
+import {
+  fetchUsersApi,
+  createUserApi,
+  updateUserRoleApi,
+  deleteUserApi,
+} from "@/lib/workspace";
+import { EMAIL_RE } from "@/lib/validation";
 
 export default function AdminUsers() {
   const [users, setUsers] = useState([]);
@@ -30,6 +36,8 @@ export default function AdminUsers() {
   const [newRole, setNewRole] = useState("student");
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
+  const [userErrs, setUserErrs] = useState({});
+  const [formError, setFormError] = useState("");
 
   const loadUsers = async () => {
     setLoading(true);
@@ -58,7 +66,11 @@ export default function AdminUsers() {
 
   const handleUpdateRole = async (userId, role) => {
     try {
-      await updateUserRoleApi(userId, role);
+      const updated = await updateUserRoleApi(userId, role);
+      if (!updated) {
+        setErrorMsg("Couldn't update the role: users API unreachable.");
+        return;
+      }
       setUsers(users.map((u) => (u.id === userId ? { ...u, role } : u)));
       setEditingUser(null);
     } catch (err) {
@@ -67,9 +79,17 @@ export default function AdminUsers() {
   };
 
   const handleDeleteUser = async (userId) => {
-    if (!window.confirm("Are you sure you want to permanently delete this user from MongoDB?")) return;
+    if (
+      !window.confirm(
+        "Are you sure you want to permanently delete this user from MongoDB?",
+      )
+    )
+      return;
     try {
-      await deleteUserApi(userId);
+      if (!(await deleteUserApi(userId))) {
+        setErrorMsg("Couldn't delete the user: users API unreachable.");
+        return;
+      }
       setUsers(users.filter((u) => u.id !== userId));
     } catch (err) {
       console.error("Failed to delete user:", err);
@@ -78,15 +98,29 @@ export default function AdminUsers() {
 
   const handleAddUser = async (e) => {
     e.preventDefault();
-    if (!newName.trim() || !newEmail.trim()) return;
+    if (submitting) return;
+    const name = newName.trim();
+    const email = newEmail.trim().toLowerCase();
+    const errs = {};
+    if (!name) errs.name = "Name is required.";
+    else if (name.length > 60) errs.name = "Max 60 characters.";
+    if (!email) errs.email = "Email is required.";
+    else if (!EMAIL_RE.test(email)) errs.email = "Enter a valid email address.";
+    // No silent default password: admins must set one explicitly.
+    if (newPassword.length < 8 || newPassword.length > 128)
+      errs.password = "Password must be 8-128 characters.";
+    if (!["student", "mentor", "admin"].includes(newRole))
+      errs.role = "Pick a valid role.";
+    setUserErrs(errs);
+    setFormError("");
+    if (Object.keys(errs).length) return;
 
     setSubmitting(true);
-    setErrorMsg("");
     try {
       const created = await createUserApi({
-        name: newName.trim(),
-        email: newEmail.trim(),
-        password: newPassword.trim() || "password123",
+        name,
+        email,
+        password: newPassword,
         role: newRole,
       });
 
@@ -97,10 +131,12 @@ export default function AdminUsers() {
         setNewPassword("");
         setShowAddModal(false);
       } else {
-        setErrorMsg("Failed to create user. Email may already exist.");
+        setFormError(
+          "Failed to create user. The users API may be offline or the email already exists.",
+        );
       }
     } catch (err) {
-      setErrorMsg(err.message || "Failed to add user.");
+      setFormError(err.message || "Failed to add user.");
     } finally {
       setSubmitting(false);
     }
@@ -115,7 +151,8 @@ export default function AdminUsers() {
             User Governance & RBAC
           </h1>
           <p className="text-xs text-muted-foreground mt-1">
-            Real dynamic user directory querying MongoDB collection <code className="text-primary font-mono text-[11px]">users</code>.
+            Real dynamic user directory querying MongoDB collection{" "}
+            <code className="text-primary font-mono text-[11px]">users</code>.
           </p>
         </div>
 
@@ -124,12 +161,18 @@ export default function AdminUsers() {
             onClick={loadUsers}
             className="flex items-center space-x-2 px-4 py-2.5 rounded-2xl bg-surface-elevated border border-border text-foreground text-xs font-bold hover:border-primary/50 transition-colors shadow-sm"
           >
-            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin text-primary" : ""}`} />
+            <RefreshCw
+              className={`w-4 h-4 ${loading ? "animate-spin text-primary" : ""}`}
+            />
             <span>Refresh</span>
           </button>
 
           <button
-            onClick={() => setShowAddModal(true)}
+            onClick={() => {
+              setUserErrs({});
+              setFormError("");
+              setShowAddModal(true);
+            }}
             className="flex items-center space-x-2 px-4 py-2.5 rounded-2xl bg-primary text-primary-foreground text-xs font-black shadow-lg shadow-primary/20 hover:scale-105 transition-all"
           >
             <UserPlus className="w-4 h-4" />
@@ -179,17 +222,25 @@ export default function AdminUsers() {
         {loading ? (
           <div className="p-12 text-center space-y-3">
             <RefreshCw className="w-6 h-6 animate-spin text-primary mx-auto" />
-            <p className="text-xs text-muted-foreground">Streaming users from MongoDB...</p>
+            <p className="text-xs text-muted-foreground">
+              Streaming users from MongoDB...
+            </p>
           </div>
         ) : filteredUsers.length === 0 ? (
           <div className="p-12 text-center space-y-3">
             <Users className="w-10 h-10 text-primary mx-auto opacity-60" />
-            <h3 className="text-sm font-bold text-foreground">No Users Match Criteria</h3>
+            <h3 className="text-sm font-bold text-foreground">
+              No Users Match Criteria
+            </h3>
             <p className="text-xs text-muted-foreground max-w-sm mx-auto">
               No registered members found in MongoDB for this filter.
             </p>
             <button
-              onClick={() => setShowAddModal(true)}
+              onClick={() => {
+                setUserErrs({});
+                setFormError("");
+                setShowAddModal(true);
+              }}
               className="inline-flex items-center space-x-2 px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-black"
             >
               <UserPlus className="w-3.5 h-3.5" />
@@ -215,21 +266,31 @@ export default function AdminUsers() {
                     roleLower === "admin"
                       ? "bg-rose-500/10 text-rose-400 border-rose-500/30"
                       : roleLower === "mentor"
-                      ? "bg-amber-500/10 text-amber-400 border-amber-500/30"
-                      : "bg-primary/10 text-primary border-primary/30";
+                        ? "bg-amber-500/10 text-amber-400 border-amber-500/30"
+                        : "bg-primary/10 text-primary border-primary/30";
 
                   return (
-                    <tr key={u.id} className="hover:bg-surface-elevated/50 transition-colors">
+                    <tr
+                      key={u.id}
+                      className="hover:bg-surface-elevated/50 transition-colors"
+                    >
                       <td className="px-5 py-4">
                         <div className="flex items-center space-x-3">
                           <img
-                            src={u.avatar || `https://api.dicebear.com/7.x/bottts/svg?seed=${u.email}`}
+                            src={
+                              u.avatar ||
+                              `https://api.dicebear.com/7.x/bottts/svg?seed=${u.email}`
+                            }
                             alt={u.name}
                             className="w-10 h-10 rounded-full bg-border object-cover border border-border"
                           />
                           <div>
-                            <p className="font-bold text-foreground text-sm">{u.name}</p>
-                            <p className="text-[11px] text-muted-foreground font-mono">{u.email}</p>
+                            <p className="font-bold text-foreground text-sm">
+                              {u.name}
+                            </p>
+                            <p className="text-[11px] text-muted-foreground font-mono">
+                              {u.email}
+                            </p>
                           </div>
                         </div>
                       </td>
@@ -238,7 +299,9 @@ export default function AdminUsers() {
                           <div className="flex items-center space-x-2">
                             <select
                               value={u.role}
-                              onChange={(e) => handleUpdateRole(u.id, e.target.value)}
+                              onChange={(e) =>
+                                handleUpdateRole(u.id, e.target.value)
+                              }
                               className="px-2.5 py-1 rounded-lg bg-surface-elevated border border-primary text-xs font-bold text-foreground focus:outline-none"
                             >
                               <option value="student">Student</option>
@@ -270,7 +333,9 @@ export default function AdminUsers() {
                         </span>
                       </td>
                       <td className="px-5 py-4 text-muted-foreground font-mono text-[11px]">
-                        {u.createdAt ? new Date(u.createdAt).toLocaleDateString() : "Active"}
+                        {u.createdAt
+                          ? new Date(u.createdAt).toLocaleDateString()
+                          : "Active"}
                       </td>
                       <td className="px-5 py-4 text-right">
                         <div className="flex items-center justify-end space-x-2">
@@ -310,50 +375,83 @@ export default function AdminUsers() {
               </h3>
               <button
                 onClick={() => setShowAddModal(false)}
+                aria-label="Close"
                 className="p-1.5 rounded-xl hover:bg-surface-elevated text-muted-foreground hover:text-foreground"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <form onSubmit={handleAddUser} className="space-y-4">
+            <form noValidate onSubmit={handleAddUser} className="space-y-4">
               <div>
-                <label className="text-xs font-bold text-foreground mb-1 block">Full Name</label>
+                <label className="text-xs font-bold text-foreground mb-1 block">
+                  Full Name
+                </label>
                 <input
                   type="text"
                   required
                   placeholder="e.g. Vikram Sharma"
                   value={newName}
                   onChange={(e) => setNewName(e.target.value)}
+                  aria-label="Full name"
+                  maxLength={60}
+                  aria-invalid={!!userErrs.name}
                   className="w-full px-3.5 py-2.5 rounded-xl bg-surface-elevated border border-border text-xs text-foreground focus:outline-none focus:border-primary"
                 />
+                {userErrs.name && (
+                  <p className="mt-1 text-[11px] font-semibold text-rose-400">
+                    {userErrs.name}
+                  </p>
+                )}
               </div>
 
               <div>
-                <label className="text-xs font-bold text-foreground mb-1 block">Email Address</label>
+                <label className="text-xs font-bold text-foreground mb-1 block">
+                  Email Address
+                </label>
                 <input
                   type="email"
                   required
                   placeholder="e.g. vikram@buildverse.io"
                   value={newEmail}
                   onChange={(e) => setNewEmail(e.target.value)}
+                  aria-label="Email address"
+                  aria-invalid={!!userErrs.email}
                   className="w-full px-3.5 py-2.5 rounded-xl bg-surface-elevated border border-border text-xs text-foreground focus:outline-none focus:border-primary"
                 />
+                {userErrs.email && (
+                  <p className="mt-1 text-[11px] font-semibold text-rose-400">
+                    {userErrs.email}
+                  </p>
+                )}
               </div>
 
               <div>
-                <label className="text-xs font-bold text-foreground mb-1 block">Initial Password</label>
+                <label className="text-xs font-bold text-foreground mb-1 block">
+                  Initial Password
+                </label>
                 <input
                   type="password"
-                  placeholder="Defaults to password123"
+                  placeholder="At least 8 characters"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
+                  aria-label="Initial password"
+                  autoComplete="new-password"
+                  maxLength={128}
+                  aria-invalid={!!userErrs.password}
                   className="w-full px-3.5 py-2.5 rounded-xl bg-surface-elevated border border-border text-xs text-foreground focus:outline-none focus:border-primary"
                 />
+                {userErrs.password && (
+                  <p className="mt-1 text-[11px] font-semibold text-rose-400">
+                    {userErrs.password}
+                  </p>
+                )}
               </div>
 
               <div>
-                <label className="text-xs font-bold text-foreground mb-1 block">Platform Role</label>
+                <label className="text-xs font-bold text-foreground mb-1 block">
+                  Platform Role
+                </label>
                 <select
                   value={newRole}
                   onChange={(e) => setNewRole(e.target.value)}
@@ -365,6 +463,14 @@ export default function AdminUsers() {
                 </select>
               </div>
 
+              {formError && (
+                <p
+                  role="alert"
+                  className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-[11px] font-semibold text-rose-400"
+                >
+                  {formError}
+                </p>
+              )}
               <div className="flex items-center justify-end space-x-3 pt-3 border-t border-border">
                 <button
                   type="button"

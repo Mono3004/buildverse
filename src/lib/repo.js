@@ -50,7 +50,8 @@ const STARTER_COMMITS = [
     additions: 45,
     deletions: 0,
     path: "README.md",
-    patch: "+ # BuildVerse Project Repository\n+ Welcome to your full-stack engineering workspace.",
+    patch:
+      "+ # BuildVerse Project Repository\n+ Welcome to your full-stack engineering workspace.",
     created_at: new Date(Date.now() - 3600000 * 24).toISOString(),
   },
 ];
@@ -68,7 +69,10 @@ function getLocalFiles(projectId) {
 function saveLocalFiles(projectId, files) {
   if (typeof window === "undefined") return;
   try {
-    localStorage.setItem(`buildverse_repo_files_${projectId}`, JSON.stringify(files));
+    localStorage.setItem(
+      `buildverse_repo_files_${projectId}`,
+      JSON.stringify(files),
+    );
   } catch {
     /* fallback */
   }
@@ -87,7 +91,10 @@ function getLocalCommits(projectId) {
 function saveLocalCommits(projectId, commits) {
   if (typeof window === "undefined") return;
   try {
-    localStorage.setItem(`buildverse_repo_commits_${projectId}`, JSON.stringify(commits));
+    localStorage.setItem(
+      `buildverse_repo_commits_${projectId}`,
+      JSON.stringify(commits),
+    );
   } catch {
     /* fallback */
   }
@@ -122,14 +129,23 @@ export async function upsertFile(userId, projectId, path, content) {
     const { data, error } = await supabase
       .from("project_files")
       .upsert(
-        { user_id: userId, project_id: projectId, path, content, language: languageFor(path) },
+        {
+          user_id: userId,
+          project_id: projectId,
+          path,
+          content,
+          language: languageFor(path),
+        },
         { onConflict: "project_id,path" },
       )
       .select("id, project_id, path, content, language, updated_at")
       .single();
     if (!error && data) {
       const current = getLocalFiles(projectId);
-      saveLocalFiles(projectId, [...current.filter((x) => x.path !== path), data]);
+      saveLocalFiles(projectId, [
+        ...current.filter((x) => x.path !== path),
+        data,
+      ]);
       return data;
     }
   } catch {
@@ -137,12 +153,19 @@ export async function upsertFile(userId, projectId, path, content) {
   }
 
   const current = getLocalFiles(projectId);
-  const updated = [...current.filter((x) => x.path !== path), fileObj].sort((a, b) => a.path.localeCompare(b.path));
+  const updated = [...current.filter((x) => x.path !== path), fileObj].sort(
+    (a, b) => a.path.localeCompare(b.path),
+  );
   saveLocalFiles(projectId, updated);
   return fileObj;
 }
 
-export async function deleteFile(id) {
+export async function deleteFile(id, projectId) {
+  if (projectId)
+    saveLocalFiles(
+      projectId,
+      getLocalFiles(projectId).filter((x) => x.id !== id),
+    );
   try {
     await supabase.from("project_files").delete().eq("id", id);
   } catch {
@@ -228,7 +251,9 @@ export async function syncVsCodeGit(projectId, mode, payload = {}) {
         const newCommit = {
           id: `c_disk_${Date.now()}`,
           author_name: payload.author || "VS Code User",
-          message: payload.message || `Push ${currentFiles.length} files to E:\\Heartbeat API\\demo_workspace`,
+          message:
+            payload.message ||
+            `Push ${currentFiles.length} files to E:\\Heartbeat API\\demo_workspace`,
           files_changed: currentFiles.length,
           additions: 15,
           deletions: 1,
@@ -241,7 +266,9 @@ export async function syncVsCodeGit(projectId, mode, payload = {}) {
         return {
           success: true,
           mode: "push",
-          message: json.message || `Successfully pushed ${currentFiles.length} files to disk at ${diskFolder}`,
+          message:
+            json.message ||
+            `Successfully pushed ${currentFiles.length} files to disk at ${diskFolder}`,
           files: currentFiles,
           commit: newCommit,
         };
@@ -276,13 +303,19 @@ export async function syncVsCodeGit(projectId, mode, payload = {}) {
       const res = await fetch("/api/v1/local-sync/pull");
       if (res.ok) {
         const json = await res.json();
-        if (json.success && Array.isArray(json.files) && json.files.length > 0) {
+        if (
+          json.success &&
+          Array.isArray(json.files) &&
+          json.files.length > 0
+        ) {
           saveLocalFiles(projectId, json.files);
           const commits = getLocalCommits(projectId);
           return {
             success: true,
             mode: "pull",
-            message: json.message || `Pulled ${json.files.length} physical files from ${diskFolder}`,
+            message:
+              json.message ||
+              `Pulled ${json.files.length} physical files from ${diskFolder}`,
             files: json.files,
             commits,
           };
@@ -316,7 +349,9 @@ export async function syncVsCodeGit(projectId, mode, payload = {}) {
 export async function fetchPosts() {
   const { data, error } = await supabase
     .from("community_posts")
-    .select("id, author_id, author_name, author_color, title, body, tag, link, created_at")
+    .select(
+      "id, author_id, author_name, author_color, title, body, tag, link, created_at",
+    )
     .order("created_at", { ascending: false })
     .limit(50);
   if (error) throw error;
@@ -332,19 +367,26 @@ export async function createPost(author, input) {
       author_color: author.color,
       ...input,
     })
-    .select("id, author_id, author_name, author_color, title, body, tag, link, created_at")
+    .select(
+      "id, author_id, author_name, author_color, title, body, tag, link, created_at",
+    )
     .single();
   if (error) throw error;
   return data;
 }
 
 export async function deletePost(id) {
-  const { error } = await supabase.from("community_posts").delete().eq("id", id);
+  const { error } = await supabase
+    .from("community_posts")
+    .delete()
+    .eq("id", id);
   if (error) throw error;
 }
 
 export async function fetchLikes() {
-  const { data, error } = await supabase.from("community_post_likes").select("post_id, user_id");
+  const { data, error } = await supabase
+    .from("community_post_likes")
+    .select("post_id, user_id");
   if (error) throw error;
   return data ?? [];
 }

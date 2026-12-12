@@ -1,6 +1,20 @@
 export function grammarFor(path) {
   const ext = path.split(".").pop()?.toLowerCase() ?? "";
-  if (["ts", "tsx", "js", "jsx", "mjs", "cjs", "py", "sql", "go", "rs", "java"].includes(ext))
+  if (
+    [
+      "ts",
+      "tsx",
+      "js",
+      "jsx",
+      "mjs",
+      "cjs",
+      "py",
+      "sql",
+      "go",
+      "rs",
+      "java",
+    ].includes(ext)
+  )
     return "code";
   if (["css", "scss", "less"].includes(ext)) return "css";
   if (ext === "json") return "json";
@@ -24,7 +38,10 @@ function escapeHtml(input) {
 const RULES = {
   code: [
     { name: "comment", re: /\/\/[^\n]*|\/\*[\s\S]*?\*\/|#[^\n]*/y },
-    { name: "string", re: /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`/y },
+    {
+      name: "string",
+      re: /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`/y,
+    },
     { name: "number", re: /\b\d+(?:\.\d+)?\b/y },
     { name: "keyword", re: new RegExp(`\\b(?:${KEYWORDS})\\b`, "y") },
     { name: "literal", re: new RegExp(`\\b(?:${LITERALS})\\b`, "y") },
@@ -37,7 +54,10 @@ const RULES = {
     { name: "string", re: /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/y },
     { name: "type", re: /(?:@[\w-]+|--[\w-]+|\.[\w-]+|#[\w-]+)/y },
     { name: "keyword", re: /[\w-]+(?=\s*:)/y },
-    { name: "number", re: /\b\d+(?:\.\d+)?(?:px|rem|em|%|s|ms|vh|vw|deg)?\b|#[0-9a-fA-F]{3,8}\b/y },
+    {
+      name: "number",
+      re: /\b\d+(?:\.\d+)?(?:px|rem|em|%|s|ms|vh|vw|deg)?\b|#[0-9a-fA-F]{3,8}\b/y,
+    },
     { name: "punct", re: /[{}();:,>]+/y },
   ],
   json: [
@@ -115,7 +135,9 @@ export function lineDiff(before, after) {
   const setA = new Set(a);
   const setB = new Set(b);
   const rows = [];
-  for (const line of a) if (!setB.has(line)) rows.push({ type: "del", text: line });
-  for (const line of b) rows.push({ type: setA.has(line) ? "same" : "add", text: line });
+  for (const line of a)
+    if (!setB.has(line)) rows.push({ type: "del", text: line });
+  for (const line of b)
+    rows.push({ type: setA.has(line) ? "same" : "add", text: line });
   return rows;
 }

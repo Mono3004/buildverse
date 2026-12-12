@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 
 export const Route = createFileRoute("/features")({
+  head: () => ({ meta: [{ title: "Features — BuildVerse" }] }),
   component: FeaturesPage,
 });
 
@@ -75,7 +76,8 @@ function FeaturesPage() {
         </h1>
 
         <p className="mt-6 text-base text-zinc-400 max-w-2xl mx-auto leading-relaxed">
-          Explore the full ecosystem of tools powering BuildVerse — from high-throughput Rust WebGPU graphics to live MongoDB telemetry.
+          Explore the full ecosystem of tools powering BuildVerse — from
+          high-throughput Rust WebGPU graphics to live MongoDB telemetry.
         </p>
       </section>
 
@@ -99,14 +101,22 @@ function FeaturesPage() {
                     </span>
                   </div>
 
-                  <h3 className="text-xl font-extrabold text-white mb-3">{f.title}</h3>
-                  <p className="text-xs text-zinc-400 leading-relaxed">{f.desc}</p>
+                  <h3 className="text-xl font-extrabold text-white mb-3">
+                    {f.title}
+                  </h3>
+                  <p className="text-xs text-zinc-400 leading-relaxed">
+                    {f.desc}
+                  </p>
                 </div>
 
-                <div className="mt-8 pt-4 border-t border-[#27272A] flex items-center text-xs font-bold text-amber-500 group-hover:translate-x-1 transition-transform">
+                <Link
+                  to="/docs"
+                  hash="architecture"
+                  className="mt-8 pt-4 border-t border-[#27272A] flex items-center text-xs font-bold text-amber-500 group-hover:translate-x-1 transition-transform"
+                >
                   <span>Explore Architecture</span>
                   <ArrowRight className="w-4 h-4 ml-2" />
-                </div>
+                </Link>
               </div>
             );
           })}
@@ -117,9 +127,12 @@ function FeaturesPage() {
       <section className="py-20 px-6 max-w-7xl mx-auto">
         <div className="p-10 rounded-3xl bg-gradient-to-r from-amber-500 to-amber-400 text-black flex flex-col md:flex-row items-center justify-between gap-8 shadow-2xl shadow-amber-500/20">
           <div>
-            <h2 className="text-3xl font-black tracking-tight">Ready to build your next release?</h2>
+            <h2 className="text-3xl font-black tracking-tight">
+              Ready to build your next release?
+            </h2>
             <p className="text-sm font-semibold text-black/80 mt-2">
-              Launch into the BuildVerse console and start shipping high-craft applications.
+              Launch into the BuildVerse console and start shipping high-craft
+              applications.
             </p>
           </div>
 

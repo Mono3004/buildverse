@@ -26,6 +26,7 @@ import {
   addMentorReviewComment,
   rateMentorReview,
 } from "@/lib/workspace";
+import { validateReviewForm, SAVE_FAILED } from "./reviewForm";
 
 export default function MentorReviews() {
   const [reviews, setReviews] = useState([]);
@@ -47,6 +48,11 @@ export default function MentorReviews() {
 
   // Comment input
   const [commentDraft, setCommentDraft] = useState("");
+  const [commentError, setCommentError] = useState("");
+  const [postingComment, setPostingComment] = useState(false);
+  const [reviewErrs, setReviewErrs] = useState({});
+  const [formError, setFormError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   const loadReviews = async () => {
     setLoading(true);
@@ -72,7 +78,9 @@ export default function MentorReviews() {
 
   const handleStatusChange = async (id, newStatus) => {
     await updateMentorReviewStatus(id, newStatus);
-    setReviews(reviews.map((r) => (r.id === id ? { ...r, status: newStatus } : r)));
+    setReviews(
+      reviews.map((r) => (r.id === id ? { ...r, status: newStatus } : r)),
+    );
     if (selectedReview?.id === id) {
       setSelectedReview({ ...selectedReview, status: newStatus });
     }
@@ -81,11 +89,17 @@ export default function MentorReviews() {
   const handleRate = async (id, stars) => {
     await rateMentorReview(id, stars);
     const updated = reviews.map((r) =>
-      r.id === id ? { ...r, rating: stars, gitPoints: (r.gitPoints || 0) + stars * 20 } : r
+      r.id === id
+        ? { ...r, rating: stars, gitPoints: (r.gitPoints || 0) + stars * 20 }
+        : r,
     );
     setReviews(updated);
     if (selectedReview?.id === id) {
-      setSelectedReview({ ...selectedReview, rating: stars, gitPoints: (selectedReview.gitPoints || 0) + stars * 20 });
+      setSelectedReview({
+        ...selectedReview,
+        rating: stars,
+        gitPoints: (selectedReview.gitPoints || 0) + stars * 20,
+      });
     }
   };
 
@@ -99,40 +113,62 @@ export default function MentorReviews() {
 
   const handleAddComment = async (e) => {
     e.preventDefault();
-    if (!commentDraft.trim() || !selectedReview) return;
+    if (!selectedReview || postingComment) return;
+    const text = commentDraft.trim();
+    if (!text) return setCommentError("Comment can't be empty.");
+    if (text.length > 1000) return setCommentError("Max 1000 characters.");
+    setCommentError("");
 
+    setPostingComment(true);
     const res = await addMentorReviewComment(selectedReview.id, {
       author: "Elena Rostova (Mentor)",
-      text: commentDraft.trim(),
+      text,
       isMentor: true,
     });
+    setPostingComment(false);
 
-    if (res && res.comments) {
-      const updated = {
-        ...selectedReview,
-        comments: res.comments,
-        gitPoints: res.gitPoints,
-      };
-      setSelectedReview(updated);
-      setReviews(reviews.map((r) => (r.id === selectedReview.id ? updated : r)));
+    if (!res?.comments) {
+      setCommentError(SAVE_FAILED);
+      return;
     }
+    const updated = {
+      ...selectedReview,
+      comments: res.comments,
+      gitPoints: res.gitPoints,
+    };
+    setSelectedReview(updated);
+    setReviews(reviews.map((r) => (r.id === selectedReview.id ? updated : r)));
     setCommentDraft("");
   };
 
   const handleCreateReview = async (e) => {
     e.preventDefault();
-    if (!studentName.trim() || !prTitle.trim()) return;
-
-    const created = await createMentorReview({
+    if (submitting) return;
+    const v = {
       student: studentName.trim(),
-      PR: prTitle.trim(),
-      project: projectName.trim() || "Full-Stack Project",
-      query: queryInput.trim() || undefined,
-    });
+      pr: prTitle.trim(),
+      project: projectName.trim(),
+      query: queryInput.trim(),
+    };
+    const errs = validateReviewForm(v);
+    setReviewErrs(errs);
+    setFormError("");
+    if (Object.keys(errs).length) return;
 
-    if (created) {
-      setReviews([created, ...reviews]);
+    setSubmitting(true);
+    const created = await createMentorReview({
+      student: v.student,
+      PR: v.pr,
+      project: v.project || "Full-Stack Project",
+      query: v.query || undefined,
+    });
+    setSubmitting(false);
+
+    if (!created) {
+      setFormError(SAVE_FAILED);
+      return;
     }
+    setReviews([created, ...reviews]);
     setStudentName("");
     setPrTitle("");
     setProjectName("");
@@ -178,13 +214,18 @@ export default function MentorReviews() {
             </span>
           </div>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Audit student pull requests, set queries, award 1-5 star ratings, and distribute GitPoints.
+            Audit student pull requests, set queries, award 1-5 star ratings,
+            and distribute GitPoints.
           </p>
         </div>
 
         <div className="flex items-center gap-2">
           <button
-            onClick={() => setShowAddModal(true)}
+            onClick={() => {
+              setReviewErrs({});
+              setFormError("");
+              setShowAddModal(true);
+            }}
             className="flex items-center space-x-1.5 px-3 py-1.5 rounded-xl bg-primary text-[#08090A] text-xs font-black shadow-sm shadow-primary/20 hover:opacity-90 transition-all"
           >
             <Plus className="w-3.5 h-3.5" />
@@ -195,7 +236,9 @@ export default function MentorReviews() {
             onClick={loadReviews}
             className="p-2 rounded-xl bg-[#0E1015] border border-white/[0.08] text-foreground hover:border-primary/40 transition-colors flex items-center space-x-1 text-xs font-semibold"
           >
-            <RefreshCw className={`w-3 h-3 ${loading ? "animate-spin text-primary" : "text-muted-foreground"}`} />
+            <RefreshCw
+              className={`w-3 h-3 ${loading ? "animate-spin text-primary" : "text-muted-foreground"}`}
+            />
             <span>Sync</span>
           </button>
         </div>
@@ -222,11 +265,17 @@ export default function MentorReviews() {
         <div className="flex items-center space-x-2 text-xs">
           <span className="flex items-center space-x-1 px-2.5 py-0.5 rounded-full bg-[#0E1015] border border-white/[0.08] text-muted-foreground text-[11px]">
             <Sparkles className="w-3 h-3 text-primary" />
-            <span>Approval: <strong className="text-foreground">+50 GitPoints</strong></span>
+            <span>
+              Approval:{" "}
+              <strong className="text-foreground">+50 GitPoints</strong>
+            </span>
           </span>
           <span className="flex items-center space-x-1 px-2.5 py-0.5 rounded-full bg-[#0E1015] border border-white/[0.08] text-muted-foreground text-[11px]">
             <Star className="w-3 h-3 text-primary fill-primary" />
-            <span>Rating: <strong className="text-foreground">+20 GitPoints/★</strong></span>
+            <span>
+              Rating:{" "}
+              <strong className="text-foreground">+20 GitPoints/★</strong>
+            </span>
           </span>
         </div>
       </div>
@@ -238,9 +287,12 @@ export default function MentorReviews() {
           {filtered.length === 0 ? (
             <div className="p-8 text-center rounded-2xl bg-[#0E1015] border border-dashed border-white/[0.08] space-y-2">
               <Code2 className="w-8 h-8 text-primary/40 mx-auto" />
-              <h3 className="text-xs font-bold text-foreground font-display">No Pull Requests in this Filter</h3>
+              <h3 className="text-xs font-bold text-foreground font-display">
+                No Pull Requests in this Filter
+              </h3>
               <p className="text-[11px] text-muted-foreground max-w-sm mx-auto">
-                Select another filter status or queue a new code review request from the button above.
+                Select another filter status or queue a new code review request
+                from the button above.
               </p>
             </div>
           ) : (
@@ -261,9 +313,12 @@ export default function MentorReviews() {
                       <span className="text-[10px] font-mono text-zinc-400 font-bold uppercase tracking-wider">
                         {r.project}
                       </span>
-                      <h3 className="text-xs font-bold text-foreground font-display mt-0.5">{r.PR}</h3>
+                      <h3 className="text-xs font-bold text-foreground font-display mt-0.5">
+                        {r.PR}
+                      </h3>
                       <p className="text-[11px] text-muted-foreground mt-0.5">
-                        Author: <strong className="text-foreground">{r.student}</strong>
+                        Author:{" "}
+                        <strong className="text-foreground">{r.student}</strong>
                       </p>
                     </div>
 
@@ -291,14 +346,18 @@ export default function MentorReviews() {
                         <HelpCircle className="w-3 h-3" />
                         <span>Query / Review Question</span>
                       </div>
-                      <p className="text-muted-foreground text-[11px] leading-relaxed">{r.query}</p>
+                      <p className="text-muted-foreground text-[11px] leading-relaxed">
+                        {r.query}
+                      </p>
                     </div>
                   )}
 
                   {/* STAR RATING & ACTIONS FOOTER */}
                   <div className="pt-2.5 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center space-x-1">
-                      <span className="text-[11px] text-muted-foreground mr-1 font-semibold">Rating:</span>
+                      <span className="text-[11px] text-muted-foreground mr-1 font-semibold">
+                        Rating:
+                      </span>
                       {[1, 2, 3, 4, 5].map((star) => (
                         <button
                           key={star}
@@ -384,12 +443,19 @@ export default function MentorReviews() {
                 <span className="text-[10px] font-mono text-zinc-400 font-bold uppercase">
                   {selectedReview.project}
                 </span>
-                <h3 className="text-sm font-bold text-foreground font-display">{selectedReview.PR}</h3>
+                <h3 className="text-sm font-bold text-foreground font-display">
+                  {selectedReview.PR}
+                </h3>
                 <p className="text-[11px] text-muted-foreground">
-                  Student: <strong className="text-foreground">{selectedReview.student}</strong>
+                  Student:{" "}
+                  <strong className="text-foreground">
+                    {selectedReview.student}
+                  </strong>
                 </p>
                 <div className="flex items-center justify-between pt-0.5">
-                  <span className="text-[11px] text-muted-foreground">Score contribution:</span>
+                  <span className="text-[11px] text-muted-foreground">
+                    Score contribution:
+                  </span>
                   <span className="text-xs font-extrabold text-primary">
                     +{selectedReview.gitPoints || 0} GitPoints
                   </span>
@@ -419,7 +485,9 @@ export default function MentorReviews() {
                   type="text"
                   defaultValue={selectedReview.query || ""}
                   placeholder="e.g. Please verify latency benchmark under high load..."
-                  onBlur={(e) => handleSetQuery(selectedReview.id, e.target.value)}
+                  onBlur={(e) =>
+                    handleSetQuery(selectedReview.id, e.target.value)
+                  }
                   className="w-full px-2.5 py-1 rounded-lg bg-[#0E1015] border border-white/[0.08] text-xs text-foreground outline-none focus:border-primary"
                 />
               </div>
@@ -427,8 +495,12 @@ export default function MentorReviews() {
               {/* COMMENT THREAD */}
               <div className="space-y-2.5 flex-1 flex flex-col">
                 <h4 className="text-[10px] font-bold uppercase text-muted-foreground tracking-wider flex items-center justify-between">
-                  <span>Comments ({(selectedReview.comments || []).length})</span>
-                  <span className="text-[9px] text-primary lowercase">+10 pts per note</span>
+                  <span>
+                    Comments ({(selectedReview.comments || []).length})
+                  </span>
+                  <span className="text-[9px] text-primary lowercase">
+                    +10 pts per note
+                  </span>
                 </h4>
 
                 <div className="space-y-2 max-h-56 overflow-y-auto pr-1 flex-1">
@@ -447,9 +519,17 @@ export default function MentorReviews() {
                         }`}
                       >
                         <div className="flex items-center justify-between text-[9px] font-bold">
-                          <span className={c.isMentor ? "text-primary" : "text-zinc-300"}>{c.author}</span>
+                          <span
+                            className={
+                              c.isMentor ? "text-primary" : "text-zinc-300"
+                            }
+                          >
+                            {c.author}
+                          </span>
                           <span className="text-muted-foreground font-normal">
-                            {new Date(c.createdAt || Date.now()).toLocaleTimeString([], {
+                            {new Date(
+                              c.createdAt || Date.now(),
+                            ).toLocaleTimeString([], {
                               hour: "2-digit",
                               minute: "2-digit",
                             })}
@@ -462,29 +542,48 @@ export default function MentorReviews() {
                 </div>
 
                 {/* POST COMMENT FORM */}
-                <form onSubmit={handleAddComment} className="flex gap-1.5 pt-2 border-t border-white/[0.06]">
+                <form
+                  onSubmit={handleAddComment}
+                  className="flex gap-1.5 pt-2 border-t border-white/[0.06]"
+                >
                   <input
                     type="text"
                     value={commentDraft}
                     onChange={(e) => setCommentDraft(e.target.value)}
                     placeholder="Add architectural feedback..."
+                    aria-label="Comment"
+                    maxLength={1000}
+                    aria-invalid={!!commentError}
                     className="flex-1 px-3 py-1.5 rounded-xl bg-[#141720] border border-white/[0.08] text-xs text-foreground outline-none focus:border-primary"
                   />
                   <button
                     type="submit"
-                    className="px-3 py-1.5 rounded-xl bg-primary text-[#08090A] text-xs font-bold hover:opacity-90 transition-opacity flex items-center"
+                    disabled={postingComment}
+                    aria-label="Post comment"
+                    className="px-3 py-1.5 rounded-xl bg-primary text-[#08090A] text-xs font-bold hover:opacity-90 transition-opacity flex items-center disabled:opacity-50"
                   >
                     <Send className="w-3 h-3" />
                   </button>
                 </form>
+                {commentError && (
+                  <p
+                    role="alert"
+                    className="text-[11px] font-semibold text-rose-400"
+                  >
+                    {commentError}
+                  </p>
+                )}
               </div>
             </div>
           ) : (
             <div className="p-6 rounded-2xl bg-[#0E1015] border border-white/[0.08] text-center space-y-2">
               <MessageSquare className="w-8 h-8 text-primary/30 mx-auto" />
-              <h3 className="text-xs font-bold text-foreground font-display">Select a Pull Request</h3>
+              <h3 className="text-xs font-bold text-foreground font-display">
+                Select a Pull Request
+              </h3>
               <p className="text-[11px] text-muted-foreground">
-                Click any pull request from the queue to view its comment discussion thread, update queries, and award stars.
+                Click any pull request from the queue to view its comment
+                discussion thread, update queries, and award stars.
               </p>
             </div>
           )}
@@ -499,53 +598,93 @@ export default function MentorReviews() {
               Queue Pull Request for Review
             </h3>
 
-            <form onSubmit={handleCreateReview} className="space-y-2.5">
+            <form
+              noValidate
+              onSubmit={handleCreateReview}
+              className="space-y-2.5"
+            >
               <div>
-                <label className="text-[10px] font-bold text-muted-foreground mb-1 block">Student Name</label>
+                <label className="text-[10px] font-bold text-muted-foreground mb-1 block">
+                  Student Name
+                </label>
                 <input
                   type="text"
                   required
                   placeholder="e.g. Rahul Sharma"
                   value={studentName}
                   onChange={(e) => setStudentName(e.target.value)}
+                  aria-label="Student name"
+                  maxLength={60}
+                  aria-invalid={!!reviewErrs.student}
                   className="w-full px-3 py-1.5 rounded-xl bg-[#141720] border border-white/[0.08] text-xs text-foreground outline-none focus:border-primary"
                 />
+                {reviewErrs.student && (
+                  <p className="mt-1 text-[11px] font-semibold text-rose-400">
+                    {reviewErrs.student}
+                  </p>
+                )}
               </div>
 
               <div>
-                <label className="text-[10px] font-bold text-muted-foreground mb-1 block">Pull Request Title</label>
+                <label className="text-[10px] font-bold text-muted-foreground mb-1 block">
+                  Pull Request Title
+                </label>
                 <input
                   type="text"
                   required
                   placeholder="e.g. PR #15: Sharded Database Query Optimization"
                   value={prTitle}
                   onChange={(e) => setPrTitle(e.target.value)}
+                  aria-label="Pull request title"
+                  maxLength={120}
+                  aria-invalid={!!reviewErrs.pr}
                   className="w-full px-3 py-1.5 rounded-xl bg-[#141720] border border-white/[0.08] text-xs text-foreground outline-none focus:border-primary"
                 />
+                {reviewErrs.pr && (
+                  <p className="mt-1 text-[11px] font-semibold text-rose-400">
+                    {reviewErrs.pr}
+                  </p>
+                )}
               </div>
 
               <div>
-                <label className="text-[10px] font-bold text-muted-foreground mb-1 block">Project Scope</label>
+                <label className="text-[10px] font-bold text-muted-foreground mb-1 block">
+                  Project Scope
+                </label>
                 <input
                   type="text"
                   placeholder="e.g. Core Banking Microservices"
                   value={projectName}
                   onChange={(e) => setProjectName(e.target.value)}
+                  aria-label="Project scope"
+                  maxLength={80}
                   className="w-full px-3 py-1.5 rounded-xl bg-[#141720] border border-white/[0.08] text-xs text-foreground outline-none focus:border-primary"
                 />
               </div>
 
               <div>
-                <label className="text-[10px] font-bold text-muted-foreground mb-1 block">Initial Query / Note</label>
+                <label className="text-[10px] font-bold text-muted-foreground mb-1 block">
+                  Initial Query / Note
+                </label>
                 <textarea
                   rows={2}
                   placeholder="Initial question or scope validation..."
                   value={queryInput}
                   onChange={(e) => setQueryInput(e.target.value)}
+                  aria-label="Initial query"
+                  maxLength={500}
                   className="w-full p-2.5 rounded-xl bg-[#141720] border border-white/[0.08] text-xs text-foreground outline-none focus:border-primary resize-none"
                 />
               </div>
 
+              {formError && (
+                <p
+                  role="alert"
+                  className="p-2 rounded-xl bg-rose-500/10 border border-rose-500/30 text-[11px] font-semibold text-rose-400"
+                >
+                  {formError}
+                </p>
+              )}
               <div className="flex gap-2 pt-1.5">
                 <button
                   type="button"
@@ -556,9 +695,10 @@ export default function MentorReviews() {
                 </button>
                 <button
                   type="submit"
-                  className="flex-1 py-1.5 rounded-xl bg-primary text-[#08090A] text-xs font-black shadow-sm shadow-primary/20 hover:opacity-90"
+                  disabled={submitting}
+                  className="flex-1 py-1.5 rounded-xl bg-primary text-[#08090A] text-xs font-black shadow-sm shadow-primary/20 hover:opacity-90 disabled:opacity-50"
                 >
-                  Queue Review →
+                  {submitting ? "Queuing..." : "Queue Review →"}
                 </button>
               </div>
             </form>
@@ -579,7 +719,8 @@ export default function MentorReviews() {
                 <div>
                   <div className="flex items-center space-x-2">
                     <h3 className="text-xs font-bold text-foreground font-display">
-                      {inspectingReview.student} / {inspectingReview.project || "Repository"}
+                      {inspectingReview.student} /{" "}
+                      {inspectingReview.project || "Repository"}
                     </h3>
                     <span className="flex items-center space-x-1 px-1.5 py-0.5 rounded bg-primary/10 border border-primary/25 text-primary text-[9px] font-black uppercase">
                       <Lock className="w-2.5 h-2.5" />
@@ -587,7 +728,11 @@ export default function MentorReviews() {
                     </span>
                   </div>
                   <p className="text-[10px] text-muted-foreground">
-                    PR: <span className="text-zinc-300 font-mono">{inspectingReview.PR}</span> · Student source files are protected
+                    PR:{" "}
+                    <span className="text-zinc-300 font-mono">
+                      {inspectingReview.PR}
+                    </span>{" "}
+                    · Student source files are protected
                   </p>
                 </div>
               </div>
@@ -667,7 +812,8 @@ export default function MentorReviews() {
                   <div className="flex-1 flex flex-col bg-[#050608] overflow-hidden">
                     <div className="px-3 py-1.5 bg-[#0A0C10] border-b border-white/[0.06] flex items-center justify-between text-xs font-mono text-muted-foreground">
                       <span className="text-foreground text-[11px]">
-                        {defaultSampleFiles[activeFileIndex]?.path || "source.js"}
+                        {defaultSampleFiles[activeFileIndex]?.path ||
+                          "source.js"}
                       </span>
                       <span className="text-[10px] text-primary bg-primary/10 px-1.5 py-0.5 rounded border border-primary/20">
                         Protected
@@ -677,22 +823,31 @@ export default function MentorReviews() {
                     <div className="flex-1 overflow-auto p-3 font-mono text-xs text-zinc-300 leading-relaxed select-text">
                       <table className="w-full border-collapse">
                         <tbody>
-                          {(defaultSampleFiles[activeFileIndex]?.content || "").split("\n").map((line, lIdx) => (
-                            <tr key={lIdx} className="hover:bg-white/[0.02]">
-                              <td className="w-10 pr-3 text-right text-zinc-600 select-none font-mono text-[11px]">
-                                {lIdx + 1}
-                              </td>
-                              <td className="pl-2 text-zinc-300 whitespace-pre font-mono text-[11px]">
-                                {line.startsWith("//") ? (
-                                  <span className="text-zinc-500 italic">{line}</span>
-                                ) : line.includes("import") || line.includes("export") || line.includes("const") || line.includes("require") ? (
-                                  <span className="text-primary font-semibold">{line}</span>
-                                ) : (
-                                  line
-                                )}
-                              </td>
-                            </tr>
-                          ))}
+                          {(defaultSampleFiles[activeFileIndex]?.content || "")
+                            .split("\n")
+                            .map((line, lIdx) => (
+                              <tr key={lIdx} className="hover:bg-white/[0.02]">
+                                <td className="w-10 pr-3 text-right text-zinc-600 select-none font-mono text-[11px]">
+                                  {lIdx + 1}
+                                </td>
+                                <td className="pl-2 text-zinc-300 whitespace-pre font-mono text-[11px]">
+                                  {line.startsWith("//") ? (
+                                    <span className="text-zinc-500 italic">
+                                      {line}
+                                    </span>
+                                  ) : line.includes("import") ||
+                                    line.includes("export") ||
+                                    line.includes("const") ||
+                                    line.includes("require") ? (
+                                    <span className="text-primary font-semibold">
+                                      {line}
+                                    </span>
+                                  ) : (
+                                    line
+                                  )}
+                                </td>
+                              </tr>
+                            ))}
                         </tbody>
                       </table>
                     </div>
@@ -706,10 +861,32 @@ export default function MentorReviews() {
                     Git Commit History (Branch: main)
                   </p>
                   {[
-                    { hash: "a8f31b2", message: `feat: ${inspectingReview.PR}`, time: "32 mins ago", author: inspectingReview.student },
-                    { hash: "f9c04e1", message: "refactor: optimize database query execution plan", time: "2 hours ago", author: inspectingReview.student },
-                    { hash: "c2d99a0", message: "feat: telemetry event handlers and metrics pipeline", time: "Yesterday", author: inspectingReview.student },
-                    { hash: "e1b43d7", message: "initial project scaffolding and config", time: "3 days ago", author: inspectingReview.student },
+                    {
+                      hash: "a8f31b2",
+                      message: `feat: ${inspectingReview.PR}`,
+                      time: "32 mins ago",
+                      author: inspectingReview.student,
+                    },
+                    {
+                      hash: "f9c04e1",
+                      message:
+                        "refactor: optimize database query execution plan",
+                      time: "2 hours ago",
+                      author: inspectingReview.student,
+                    },
+                    {
+                      hash: "c2d99a0",
+                      message:
+                        "feat: telemetry event handlers and metrics pipeline",
+                      time: "Yesterday",
+                      author: inspectingReview.student,
+                    },
+                    {
+                      hash: "e1b43d7",
+                      message: "initial project scaffolding and config",
+                      time: "3 days ago",
+                      author: inspectingReview.student,
+                    },
                   ].map((cm, cIdx) => (
                     <div
                       key={cIdx}
@@ -718,7 +895,9 @@ export default function MentorReviews() {
                       <div className="flex items-center space-x-3">
                         <History className="w-3.5 h-3.5 text-primary" />
                         <div>
-                          <p className="text-xs font-bold text-foreground font-mono">{cm.message}</p>
+                          <p className="text-xs font-bold text-foreground font-mono">
+                            {cm.message}
+                          </p>
                           <p className="text-[10px] text-muted-foreground">
                             by {cm.author} · {cm.time}
                           </p>
@@ -738,8 +917,16 @@ export default function MentorReviews() {
                     Repository Contributors & Team
                   </p>
                   {[
-                    { name: inspectingReview.student, role: "Lead Student Contributor (Owner)", commits: 14 },
-                    { name: "Elena Rostova", role: "Supervising Lead Mentor (Reviewer)", commits: 2 },
+                    {
+                      name: inspectingReview.student,
+                      role: "Lead Student Contributor (Owner)",
+                      commits: 14,
+                    },
+                    {
+                      name: "Elena Rostova",
+                      role: "Supervising Lead Mentor (Reviewer)",
+                      commits: 2,
+                    },
                   ].map((mem, mIdx) => (
                     <div
                       key={mIdx}
@@ -750,8 +937,12 @@ export default function MentorReviews() {
                           {mem.name.charAt(0)}
                         </div>
                         <div>
-                          <p className="text-xs font-bold text-foreground">{mem.name}</p>
-                          <p className="text-[10px] text-muted-foreground">{mem.role}</p>
+                          <p className="text-xs font-bold text-foreground">
+                            {mem.name}
+                          </p>
+                          <p className="text-[10px] text-muted-foreground">
+                            {mem.role}
+                          </p>
                         </div>
                       </div>
                       <span className="text-[11px] font-mono text-primary font-bold">
@@ -766,12 +957,16 @@ export default function MentorReviews() {
             {/* QUICK REVIEW BAR AT BOTTOM OF INSPECTOR */}
             <div className="p-3 border-t border-white/[0.08] bg-[#0A0C10] flex items-center justify-between shrink-0">
               <div className="flex items-center space-x-2">
-                <span className="text-xs text-muted-foreground font-medium">Mentor Evaluation:</span>
-                <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase border ${
-                  inspectingReview.status === "Approved"
-                    ? "bg-primary/15 text-primary border-primary/30"
-                    : "bg-white/[0.06] text-zinc-400 border-white/[0.1]"
-                }`}>
+                <span className="text-xs text-muted-foreground font-medium">
+                  Mentor Evaluation:
+                </span>
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase border ${
+                    inspectingReview.status === "Approved"
+                      ? "bg-primary/15 text-primary border-primary/30"
+                      : "bg-white/[0.06] text-zinc-400 border-white/[0.1]"
+                  }`}
+                >
                   {inspectingReview.status}
                 </span>
               </div>
@@ -781,7 +976,10 @@ export default function MentorReviews() {
                   type="button"
                   onClick={() => {
                     handleStatusChange(inspectingReview.id, "Approved");
-                    setInspectingReview({ ...inspectingReview, status: "Approved" });
+                    setInspectingReview({
+                      ...inspectingReview,
+                      status: "Approved",
+                    });
                   }}
                   className="px-3 py-1.5 rounded-xl bg-primary text-[#08090A] text-xs font-black hover:opacity-90 transition-all flex items-center space-x-1"
                 >

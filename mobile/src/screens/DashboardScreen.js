@@ -1,12 +1,6 @@
 import React, { useEffect, useState } from "react";
-import {
-  Modal,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { Modal, ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
+import { Text } from "../components/AppText";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import GlassCard from "../components/GlassCard";
@@ -114,7 +108,7 @@ export default function DashboardScreen({ navigation }) {
           </Text>
           <View style={styles.liveSyncPill}>
             <View style={[styles.liveSyncDot, { backgroundColor: colors.success }]} />
-            <Text style={[styles.liveSyncText, { color: colors.success }]}>MongoDB Live</Text>
+            <Text style={[styles.liveSyncText, { color: colors.success }]}>Synced</Text>
           </View>
         </View>
 

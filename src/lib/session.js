@@ -13,7 +13,8 @@ export const CURSOR_COLORS = [
 
 export function colorForId(id) {
   let hash = 0;
-  for (let i = 0; i < id.length; i += 1) hash = (hash * 31 + id.charCodeAt(i)) >>> 0;
+  for (let i = 0; i < id.length; i += 1)
+    hash = (hash * 31 + id.charCodeAt(i)) >>> 0;
   return CURSOR_COLORS[hash % CURSOR_COLORS.length];
 }
 
@@ -28,8 +29,12 @@ export function useSessionUser() {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    const token = typeof window !== "undefined" ? localStorage.getItem("nexus_auth_token") : null;
-    const storedUser = typeof window !== "undefined" ? localStorage.getItem("nexus_user") : null;
+    const token =
+      typeof window !== "undefined"
+        ? localStorage.getItem("nexus_auth_token")
+        : null;
+    const storedUser =
+      typeof window !== "undefined" ? localStorage.getItem("nexus_user") : null;
 
     if (storedUser) {
       try {

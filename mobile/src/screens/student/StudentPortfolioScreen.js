@@ -1,15 +1,6 @@
 import React, { useState } from "react";
-import {
-  Alert,
-  Modal,
-  ScrollView,
-  StyleSheet,
-  Switch,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { Alert, Modal, ScrollView, StyleSheet, Switch, TouchableOpacity, View } from "react-native";
+import { Text, TextInput } from "../../components/AppText";
 import { Ionicons } from "@expo/vector-icons";
 import GlassCard from "../../components/GlassCard";
 import CustomButton from "../../components/CustomButton";
@@ -224,7 +215,7 @@ export default function StudentPortfolioScreen({ navigation }) {
           {/* PROFILE URL */}
           <Text style={[styles.fieldLabel, { color: colors.muted }]}>Profile URL</Text>
           <View style={[styles.urlPrefixBox, { backgroundColor: colors.elevated, borderColor: colors.border }]}>
-            <Text style={[styles.urlPrefixText, { color: colors.muted }]}>nexus.dev/u/</Text>
+            <Text style={[styles.urlPrefixText, { color: colors.muted }]}>buildverse.dev/u/</Text>
             <TextInput
               style={[styles.urlInput, { color: colors.foreground }]}
               value={slug}
@@ -333,7 +324,7 @@ export default function StudentPortfolioScreen({ navigation }) {
               onPress={handleAddWork}
             >
               <Ionicons name="add" size={14} color="#CCFF00" />
-              <Text style={[styles.addWorkBtnText, { color: colors.foreground }]}>+ Add work</Text>
+              <Text style={[styles.addWorkBtnText, { color: colors.foreground }]}>Add work</Text>
             </TouchableOpacity>
           </View>
 
@@ -441,7 +432,7 @@ export default function StudentPortfolioScreen({ navigation }) {
           <View style={[styles.previewCard, { backgroundColor: isDarkMode ? "#121216" : "#FFFFFF", borderColor: colors.border }]}>
             <View style={styles.previewHeader}>
               <View>
-                <Text style={[styles.previewBrand, { color: "#CCFF00" }]}>nexus.dev/u/{portfolio.slug}</Text>
+                <Text style={[styles.previewBrand, { color: "#CCFF00" }]}>buildverse.dev/u/{portfolio.slug}</Text>
                 <Text style={[styles.previewTitle, { color: colors.foreground }]}>{portfolio.headline}</Text>
               </View>
               <TouchableOpacity onPress={() => setShowPreviewModal(false)}>

@@ -1,5 +1,11 @@
 import React from "react";
-import { ShieldCheck, Crown, UserCheck, GraduationCap, User } from "lucide-react";
+import {
+  ShieldCheck,
+  Crown,
+  UserCheck,
+  GraduationCap,
+  User,
+} from "lucide-react";
 
 export function RoleBadge({ role = "user", size = "normal" }) {
   const normalizedRole = (role || "").toLowerCase();
@@ -24,7 +30,9 @@ export function RoleBadge({ role = "user", size = "normal" }) {
           size === "small" ? "px-2 py-0.5 text-[9px]" : "px-3 py-1 text-[11px]"
         }`}
       >
-        <UserCheck className={size === "small" ? "w-2.5 h-2.5" : "w-3.5 h-3.5"} />
+        <UserCheck
+          className={size === "small" ? "w-2.5 h-2.5" : "w-3.5 h-3.5"}
+        />
         <span>Mentor Lead</span>
       </span>
     );
@@ -36,7 +44,9 @@ export function RoleBadge({ role = "user", size = "normal" }) {
         size === "small" ? "px-2 py-0.5 text-[9px]" : "px-3 py-1 text-[11px]"
       }`}
     >
-      <GraduationCap className={size === "small" ? "w-2.5 h-2.5" : "w-3.5 h-3.5"} />
+      <GraduationCap
+        className={size === "small" ? "w-2.5 h-2.5" : "w-3.5 h-3.5"}
+      />
       <span>Student / Engineer</span>
     </span>
   );
@@ -83,12 +93,16 @@ export function RoleSelector({ value, onChange }) {
                 : "bg-surface-elevated border-border hover:border-primary/40 text-muted-foreground"
             }`}
           >
-            <div className={`p-2.5 rounded-xl border ${r.color} shrink-0 mt-0.5`}>
+            <div
+              className={`p-2.5 rounded-xl border ${r.color} shrink-0 mt-0.5`}
+            >
               <Icon className="w-4 h-4" />
             </div>
             <div className="flex-1">
               <div className="flex items-center justify-between">
-                <span className={`text-xs font-extrabold ${selected ? "text-foreground" : "text-muted-foreground"}`}>
+                <span
+                  className={`text-xs font-extrabold ${selected ? "text-foreground" : "text-muted-foreground"}`}
+                >
                   {r.title}
                 </span>
                 {selected && (
@@ -97,7 +111,9 @@ export function RoleSelector({ value, onChange }) {
                   </span>
                 )}
               </div>
-              <p className="text-[11px] text-muted-foreground mt-0.5 leading-relaxed">{r.desc}</p>
+              <p className="text-[11px] text-muted-foreground mt-0.5 leading-relaxed">
+                {r.desc}
+              </p>
             </div>
           </button>
         );

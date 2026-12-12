@@ -14,6 +14,7 @@ import {
   Search,
 } from "lucide-react";
 import { fetchCourses, createCourse, deleteCourse } from "@/lib/workspace";
+import { toEmbedUrl, validateCourse } from "@/lib/validation";
 
 export default function AdminCourses() {
   const [courses, setCourses] = useState([]);
@@ -28,6 +29,8 @@ export default function AdminCourses() {
   const [level, setLevel] = useState("Core");
   const [summary, setSummary] = useState("");
   const [videoUrl, setVideoUrl] = useState("");
+  const [courseErrs, setCourseErrs] = useState({});
+  const [creating, setCreating] = useState(false);
   const [mentorName, setMentorName] = useState("Elena Rostova (Lead Mentor)");
 
   const loadCourses = async () => {
@@ -50,15 +53,28 @@ export default function AdminCourses() {
 
   const handleAddCourse = async (e) => {
     e.preventDefault();
-    if (!title.trim()) return;
-
-    const created = await createCourse({
+    if (creating) return;
+    const v = {
       title: title.trim(),
+      summary: summary.trim(),
+      videoUrl: videoUrl.trim(),
+      mentor: mentorName.trim(),
+    };
+    const errs = validateCourse(v);
+    setCourseErrs(errs);
+    if (Object.keys(errs).length) return;
+
+    setCreating(true);
+    const created = await createCourse({
+      title: v.title,
       level,
-      summary: summary.trim() || "Mastering modern engineering principles.",
-      videoUrl: videoUrl.trim() || "https://www.youtube.com/embed/g2nMKzhkvxA",
-      mentor: mentorName.trim() || "Elena Rostova (Lead Mentor)",
+      summary: v.summary || "Mastering modern engineering principles.",
+      videoUrl: v.videoUrl
+        ? toEmbedUrl(v.videoUrl)
+        : "https://www.youtube.com/embed/g2nMKzhkvxA",
+      mentor: v.mentor || "Elena Rostova (Lead Mentor)",
     });
+    setCreating(false);
 
     setCourses([created, ...courses]);
     setTitle("");
@@ -68,20 +84,26 @@ export default function AdminCourses() {
   };
 
   const handleDelete = async (id) => {
+    if (!window.confirm("Delete this course? This cannot be undone.")) return;
     await deleteCourse(id);
     setCourses(courses.filter((c) => c.id !== id));
   };
 
   const isMentorCourse = (c) => {
     const m = typeof c.mentor === "string" ? c.mentor : c.mentor?.name || "";
-    return m.toLowerCase().includes("mentor") || m.toLowerCase().includes("elena") || m.toLowerCase().includes("alex");
+    return (
+      m.toLowerCase().includes("mentor") ||
+      m.toLowerCase().includes("elena") ||
+      m.toLowerCase().includes("alex")
+    );
   };
 
   const filteredCourses = courses.filter((c) => {
     const matchesSearch =
       c.title?.toLowerCase().includes(searchQuery.toLowerCase()) ||
       c.summary?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (typeof c.mentor === "string" && c.mentor.toLowerCase().includes(searchQuery.toLowerCase()));
+      (typeof c.mentor === "string" &&
+        c.mentor.toLowerCase().includes(searchQuery.toLowerCase()));
 
     if (!matchesSearch) return false;
     if (filterType === "mentor") return isMentorCourse(c);
@@ -105,7 +127,8 @@ export default function AdminCourses() {
             </span>
           </div>
           <p className="text-xs text-muted-foreground mt-1">
-            Admin oversight on mentor-submitted masterclasses, HD video curriculums, and verified course catalogs.
+            Admin oversight on mentor-submitted masterclasses, HD video
+            curriculums, and verified course catalogs.
           </p>
         </div>
 
@@ -115,12 +138,17 @@ export default function AdminCourses() {
             className="p-2.5 rounded-2xl bg-surface-elevated border border-border text-muted-foreground hover:text-foreground transition-colors flex items-center space-x-1.5 text-xs font-bold"
             title="Refresh Courses"
           >
-            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin text-primary" : ""}`} />
+            <RefreshCw
+              className={`w-4 h-4 ${loading ? "animate-spin text-primary" : ""}`}
+            />
             <span>Sync</span>
           </button>
 
           <button
-            onClick={() => setShowAddModal(true)}
+            onClick={() => {
+              setCourseErrs({});
+              setShowAddModal(true);
+            }}
             className="px-4 py-2.5 rounded-2xl bg-primary text-primary-foreground text-xs font-black flex items-center space-x-2 shadow-lg shadow-primary/20 hover:scale-105 transition-all"
           >
             <Plus className="w-4 h-4" />
@@ -181,12 +209,18 @@ export default function AdminCourses() {
       {filteredCourses.length === 0 ? (
         <div className="p-12 rounded-3xl bg-card border border-dashed border-border text-center space-y-3 shadow-xl">
           <GraduationCap className="w-12 h-12 text-primary/40 mx-auto" />
-          <h3 className="text-base font-bold text-foreground font-display">No Masterclasses in this Filter</h3>
+          <h3 className="text-base font-bold text-foreground font-display">
+            No Masterclasses in this Filter
+          </h3>
           <p className="text-xs text-muted-foreground max-w-sm mx-auto">
-            When mentors publish masterclasses from their module, they appear dynamically here in the admin catalog.
+            When mentors publish masterclasses from their module, they appear
+            dynamically here in the admin catalog.
           </p>
           <button
-            onClick={() => setShowAddModal(true)}
+            onClick={() => {
+              setCourseErrs({});
+              setShowAddModal(true);
+            }}
             className="inline-flex items-center space-x-2 px-5 py-2.5 rounded-2xl bg-primary text-primary-foreground text-xs font-black shadow-lg shadow-primary/20 hover:scale-105 transition-all"
           >
             <Plus className="w-4 h-4" />
@@ -197,7 +231,9 @@ export default function AdminCourses() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {filteredCourses.map((course) => {
             const mentorTitle =
-              typeof course.mentor === "string" ? course.mentor : course.mentor?.name || "Elias Thorne";
+              typeof course.mentor === "string"
+                ? course.mentor
+                : course.mentor?.name || "Elias Thorne";
             const isMentor = isMentorCourse(course);
 
             return (
@@ -233,7 +269,9 @@ export default function AdminCourses() {
                     <span>{course.title}</span>
                   </h3>
 
-                  <p className="text-xs text-muted-foreground leading-relaxed line-clamp-2">{course.summary}</p>
+                  <p className="text-xs text-muted-foreground leading-relaxed line-clamp-2">
+                    {course.summary}
+                  </p>
                 </div>
 
                 <div className="pt-3 border-t border-border/60 space-y-3 text-xs">
@@ -299,7 +337,9 @@ export default function AdminCourses() {
         <div className="fixed inset-0 bg-background/80 backdrop-blur-sm flex items-center justify-center p-4 z-50">
           <div className="bg-card border border-border rounded-3xl w-full max-w-md p-6 space-y-5 shadow-2xl">
             <div className="flex items-center justify-between border-b border-border pb-3">
-              <h3 className="text-base font-bold text-foreground font-display">Publish New Masterclass</h3>
+              <h3 className="text-base font-bold text-foreground font-display">
+                Publish New Masterclass
+              </h3>
               <button
                 onClick={() => setShowAddModal(false)}
                 className="text-xs font-bold text-muted-foreground hover:text-foreground"
@@ -308,54 +348,91 @@ export default function AdminCourses() {
               </button>
             </div>
 
-            <form onSubmit={handleAddCourse} className="space-y-4">
+            <form noValidate onSubmit={handleAddCourse} className="space-y-4">
               <div>
-                <label className="text-xs font-bold text-muted-foreground mb-1 block">Course Title</label>
+                <label className="text-xs font-bold text-muted-foreground mb-1 block">
+                  Course Title
+                </label>
                 <input
                   type="text"
                   required
                   placeholder="e.g. Design Systems 2.0 & Token Architecture"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
+                  aria-invalid={!!courseErrs.title}
+                  maxLength={100}
                   className="w-full h-11 px-4 rounded-2xl bg-surface-elevated border border-input text-xs text-foreground focus:border-primary outline-none"
                 />
+                {courseErrs.title && (
+                  <p className="mt-1 text-[11px] font-semibold text-rose-400">
+                    {courseErrs.title}
+                  </p>
+                )}
               </div>
 
               <div>
-                <label className="text-xs font-bold text-muted-foreground mb-1 block">Assigned Mentor</label>
+                <label className="text-xs font-bold text-muted-foreground mb-1 block">
+                  Assigned Mentor
+                </label>
                 <input
                   type="text"
                   placeholder="e.g. Elena Rostova (Lead Mentor)"
                   value={mentorName}
                   onChange={(e) => setMentorName(e.target.value)}
+                  aria-invalid={!!courseErrs.mentor}
+                  maxLength={80}
                   className="w-full h-11 px-4 rounded-2xl bg-surface-elevated border border-input text-xs text-foreground focus:border-primary outline-none"
                 />
+                {courseErrs.mentor && (
+                  <p className="mt-1 text-[11px] font-semibold text-rose-400">
+                    {courseErrs.mentor}
+                  </p>
+                )}
               </div>
 
               <div>
-                <label className="text-xs font-bold text-muted-foreground mb-1 block">HD Video Embed URL</label>
+                <label className="text-xs font-bold text-muted-foreground mb-1 block">
+                  HD Video Embed URL
+                </label>
                 <input
                   type="url"
                   placeholder="https://www.youtube.com/embed/g2nMKzhkvxA"
                   value={videoUrl}
                   onChange={(e) => setVideoUrl(e.target.value)}
+                  aria-invalid={!!courseErrs.videoUrl}
                   className="w-full h-11 px-4 rounded-2xl bg-surface-elevated border border-input text-xs text-foreground focus:border-primary outline-none"
                 />
+                {courseErrs.videoUrl && (
+                  <p className="mt-1 text-[11px] font-semibold text-rose-400">
+                    {courseErrs.videoUrl}
+                  </p>
+                )}
               </div>
 
               <div>
-                <label className="text-xs font-bold text-muted-foreground mb-1 block">Summary</label>
+                <label className="text-xs font-bold text-muted-foreground mb-1 block">
+                  Summary
+                </label>
                 <textarea
                   rows={3}
                   placeholder="Brief course overview and curriculum topics..."
                   value={summary}
                   onChange={(e) => setSummary(e.target.value)}
+                  aria-invalid={!!courseErrs.summary}
+                  maxLength={500}
                   className="w-full p-3 rounded-2xl bg-surface-elevated border border-input text-xs text-foreground focus:border-primary outline-none resize-none"
                 />
+                {courseErrs.summary && (
+                  <p className="mt-1 text-[11px] font-semibold text-rose-400">
+                    {courseErrs.summary}
+                  </p>
+                )}
               </div>
 
               <div>
-                <label className="text-xs font-bold text-muted-foreground mb-1 block">Level</label>
+                <label className="text-xs font-bold text-muted-foreground mb-1 block">
+                  Level
+                </label>
                 <select
                   value={level}
                   onChange={(e) => setLevel(e.target.value)}
@@ -377,9 +454,10 @@ export default function AdminCourses() {
                 </button>
                 <button
                   type="submit"
+                  disabled={creating}
                   className="px-5 py-2 rounded-2xl bg-primary text-primary-foreground text-xs font-black shadow-lg shadow-primary/20"
                 >
-                  Publish Course
+                  {creating ? "Publishing..." : "Publish Course"}
                 </button>
               </div>
             </form>

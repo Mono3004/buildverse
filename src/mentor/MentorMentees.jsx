@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { fetchMentorMentees, createMentorReview } from "@/lib/workspace";
+import { SAVE_FAILED } from "./reviewForm";
 
 export default function MentorMentees() {
   const [mentees, setMentees] = useState([]);
@@ -29,10 +30,13 @@ export default function MentorMentees() {
   const [reviewingMentee, setReviewingMentee] = useState(null);
   const [reviewStatus, setReviewStatus] = useState("Approved");
   const [reviewRating, setReviewRating] = useState(5);
-  const [reviewComment, setReviewComment] = useState("Solid architecture and modular code structure. Approved for merge.");
+  const [reviewComment, setReviewComment] = useState(
+    "Solid architecture and modular code structure. Approved for merge.",
+  );
   const [reviewQuery, setReviewQuery] = useState("");
   const [submittingReview, setSubmittingReview] = useState(false);
   const [reviewToast, setReviewToast] = useState("");
+  const [reviewError, setReviewError] = useState("");
 
   const loadMentees = async () => {
     setLoading(true);
@@ -82,24 +86,41 @@ export default function MentorMentees() {
 
   const handleSubmitReview = async (e) => {
     e.preventDefault();
-    if (!reviewingMentee) return;
+    if (!reviewingMentee || submittingReview) return;
+    const comment = reviewComment.trim();
+    const query = reviewQuery.trim();
+    if (!comment) return setReviewError("Feedback is required.");
+    if (comment.length > 1000)
+      return setReviewError("Feedback must be 1000 characters or less.");
+    if (query.length > 500)
+      return setReviewError("Query must be 500 characters or less.");
+    setReviewError("");
     setSubmittingReview(true);
-    const projectName = typeof reviewingMentee.project === "object" ? reviewingMentee.project?.name : (reviewingMentee.project || "Full Stack Architecture");
+    const projectName =
+      typeof reviewingMentee.project === "object"
+        ? reviewingMentee.project?.name
+        : reviewingMentee.project || "Full Stack Architecture";
 
-    await createMentorReview({
+    const created = await createMentorReview({
       student: reviewingMentee.name,
       studentId: reviewingMentee.id,
       project: projectName,
       PR: `PR #1: ${projectName} Architecture Implementation`,
       status: reviewStatus,
       rating: reviewRating,
-      query: reviewQuery.trim(),
-      comment: reviewComment.trim(),
+      query,
+      comment,
       mentor: "Elena Rostova (Lead Mentor)",
     });
 
     setSubmittingReview(false);
-    setReviewToast(`Review recorded! ${reviewingMentee.name} awarded ${reviewRating * 20 + (reviewStatus === "Approved" ? 50 : 10)} GitPoints.`);
+    if (!created) {
+      setReviewError(SAVE_FAILED);
+      return;
+    }
+    setReviewToast(
+      `Review recorded! ${reviewingMentee.name} awarded ${reviewRating * 20 + (reviewStatus === "Approved" ? 50 : 10)} GitPoints.`,
+    );
     setReviewingMentee(null);
     setTimeout(() => setReviewToast(""), 4000);
     await loadMentees();
@@ -111,7 +132,10 @@ export default function MentorMentees() {
       {reviewToast && (
         <div className="p-3 rounded-xl bg-primary/10 border border-primary/30 text-primary text-xs font-bold flex items-center justify-between animate-in fade-in">
           <span>{reviewToast}</span>
-          <button onClick={() => setReviewToast("")} className="text-primary hover:opacity-75">
+          <button
+            onClick={() => setReviewToast("")}
+            className="text-primary hover:opacity-75"
+          >
             <X className="w-3.5 h-3.5" />
           </button>
         </div>
@@ -129,7 +153,8 @@ export default function MentorMentees() {
             </span>
           </div>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Audit student project code trees, inspect commit histories, and publish code reviews.
+            Audit student project code trees, inspect commit histories, and
+            publish code reviews.
           </p>
         </div>
 
@@ -150,7 +175,9 @@ export default function MentorMentees() {
             className="px-3 py-1.5 rounded-xl bg-[#0E1015] border border-white/[0.08] text-foreground hover:border-primary/50 transition-colors flex items-center space-x-1 text-xs font-semibold"
             title="Sync Mentees"
           >
-            <RefreshCw className={`w-3 h-3 ${loading ? "animate-spin text-primary" : "text-muted-foreground"}`} />
+            <RefreshCw
+              className={`w-3 h-3 ${loading ? "animate-spin text-primary" : "text-muted-foreground"}`}
+            />
             <span>Sync</span>
           </button>
         </div>
@@ -161,9 +188,12 @@ export default function MentorMentees() {
         <div className="p-8 text-center rounded-2xl bg-[#0E1015] border border-white/[0.08] border-dashed space-y-3">
           <Users className="w-8 h-8 text-primary/40 mx-auto" />
           <div>
-            <h3 className="text-sm font-bold text-foreground font-display">No Mentees Found</h3>
+            <h3 className="text-sm font-bold text-foreground font-display">
+              No Mentees Found
+            </h3>
             <p className="text-xs text-muted-foreground mt-1 max-w-sm mx-auto">
-              When new student engineers register for the BuildVerse workspace, their live repositories and code files appear here.
+              When new student engineers register for the BuildVerse workspace,
+              their live repositories and code files appear here.
             </p>
           </div>
         </div>
@@ -171,11 +201,27 @@ export default function MentorMentees() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {filteredMentees.map((m) => {
             const project = m.project || {};
-            const files = project.files && project.files.length > 0 ? project.files : defaultSampleFiles;
-            const commits = project.commits && project.commits.length > 0 ? project.commits : [
-              { hash: "8f4a1c2", author: m.name, message: "feat: initial system architecture setup", timestamp: "Yesterday" },
-              { hash: "3e9b0d1", author: m.name, message: "fix: token refresh race condition", timestamp: "2 days ago" },
-            ];
+            const files =
+              project.files && project.files.length > 0
+                ? project.files
+                : defaultSampleFiles;
+            const commits =
+              project.commits && project.commits.length > 0
+                ? project.commits
+                : [
+                    {
+                      hash: "8f4a1c2",
+                      author: m.name,
+                      message: "feat: initial system architecture setup",
+                      timestamp: "Yesterday",
+                    },
+                    {
+                      hash: "3e9b0d1",
+                      author: m.name,
+                      message: "fix: token refresh race condition",
+                      timestamp: "2 days ago",
+                    },
+                  ];
 
             return (
               <div
@@ -187,13 +233,20 @@ export default function MentorMentees() {
                   <div className="flex items-start justify-between">
                     <div className="flex items-center space-x-2.5">
                       <img
-                        src={m.avatar || "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150"}
+                        src={
+                          m.avatar ||
+                          "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150"
+                        }
                         alt={m.name}
                         className="w-10 h-10 rounded-xl border border-primary/25 object-cover"
                       />
                       <div>
-                        <h3 className="text-xs font-bold text-foreground font-display">{m.name}</h3>
-                        <p className="text-[11px] text-muted-foreground">{m.email}</p>
+                        <h3 className="text-xs font-bold text-foreground font-display">
+                          {m.name}
+                        </h3>
+                        <p className="text-[11px] text-muted-foreground">
+                          {m.email}
+                        </p>
                         <span className="inline-flex items-center gap-1 mt-0.5 px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider bg-primary/10 text-primary border border-primary/20">
                           {m.gitPoints || 150} GitPoints
                         </span>
@@ -214,7 +267,9 @@ export default function MentorMentees() {
                     <div className="flex items-center justify-between">
                       <span className="flex items-center space-x-1.5 text-xs font-bold text-foreground">
                         <FolderGit2 className="w-3.5 h-3.5 text-primary shrink-0" />
-                        <span className="truncate">{project.name || "Engineering Track"}</span>
+                        <span className="truncate">
+                          {project.name || "Engineering Track"}
+                        </span>
                       </span>
                       <span className="text-[10px] font-mono text-zinc-400 bg-white/[0.04] px-1.5 py-0.5 rounded border border-white/[0.06]">
                         {project.branch || "main"}
@@ -223,8 +278,12 @@ export default function MentorMentees() {
 
                     <div className="space-y-1">
                       <div className="flex justify-between text-[10px] font-semibold">
-                        <span className="text-muted-foreground">Sprint Velocity</span>
-                        <span className="text-primary font-bold">{project.progress || 45}%</span>
+                        <span className="text-muted-foreground">
+                          Sprint Velocity
+                        </span>
+                        <span className="text-primary font-bold">
+                          {project.progress || 45}%
+                        </span>
                       </div>
                       <div className="h-1 rounded-full bg-black/60 overflow-hidden border border-white/[0.06]">
                         <div
@@ -263,6 +322,7 @@ export default function MentorMentees() {
 
                   <button
                     onClick={() => {
+                      setReviewError("");
                       setReviewingMentee(m);
                       setReviewStatus("Approved");
                       setReviewRating(5);
@@ -300,7 +360,9 @@ export default function MentorMentees() {
                     Review: {reviewingMentee.name}
                   </h3>
                   <p className="text-[11px] text-muted-foreground">
-                    {typeof reviewingMentee.project === "object" ? reviewingMentee.project?.name : reviewingMentee.project}
+                    {typeof reviewingMentee.project === "object"
+                      ? reviewingMentee.project?.name
+                      : reviewingMentee.project}
                   </p>
                 </div>
               </div>
@@ -312,7 +374,11 @@ export default function MentorMentees() {
               </button>
             </div>
 
-            <form onSubmit={handleSubmitReview} className="space-y-3">
+            <form
+              noValidate
+              onSubmit={handleSubmitReview}
+              className="space-y-3"
+            >
               {/* STAR RATING PICKER */}
               <div>
                 <label className="text-xs font-bold text-foreground block mb-1">
@@ -330,7 +396,9 @@ export default function MentorMentees() {
                           : "bg-[#141720] border-white/[0.08] text-muted-foreground hover:border-primary/40"
                       }`}
                     >
-                      <Star className={`w-4 h-4 ${reviewRating >= s ? "fill-primary" : ""}`} />
+                      <Star
+                        className={`w-4 h-4 ${reviewRating >= s ? "fill-primary" : ""}`}
+                      />
                     </button>
                   ))}
                   <span className="text-xs font-black text-primary ml-2">
@@ -341,7 +409,9 @@ export default function MentorMentees() {
 
               {/* STATUS TOGGLE */}
               <div>
-                <label className="text-xs font-bold text-foreground block mb-1">PR Status:</label>
+                <label className="text-xs font-bold text-foreground block mb-1">
+                  PR Status:
+                </label>
                 <div className="grid grid-cols-3 gap-2">
                   {["Approved", "Changes Requested", "Pending"].map((st) => (
                     <button
@@ -370,6 +440,8 @@ export default function MentorMentees() {
                   required
                   value={reviewComment}
                   onChange={(e) => setReviewComment(e.target.value)}
+                  aria-label="Mentor feedback"
+                  maxLength={1000}
                   placeholder="Leave actionable guidance or merge approvals..."
                   className="w-full p-2.5 rounded-xl bg-[#141720] border border-white/[0.08] text-xs text-foreground outline-none focus:border-primary resize-none"
                 />
@@ -384,11 +456,21 @@ export default function MentorMentees() {
                   type="text"
                   value={reviewQuery}
                   onChange={(e) => setReviewQuery(e.target.value)}
+                  aria-label="Architecture query"
+                  maxLength={500}
                   placeholder="e.g. Please explain connection retry backoff logic."
                   className="w-full px-3 py-2 rounded-xl bg-[#141720] border border-white/[0.08] text-xs text-foreground outline-none focus:border-primary"
                 />
               </div>
 
+              {reviewError && (
+                <p
+                  role="alert"
+                  className="p-2 rounded-xl bg-rose-500/10 border border-rose-500/30 text-[11px] font-semibold text-rose-400"
+                >
+                  {reviewError}
+                </p>
+              )}
               <div className="pt-2 flex items-center justify-end space-x-2">
                 <button
                   type="button"
@@ -402,7 +484,9 @@ export default function MentorMentees() {
                   disabled={submittingReview}
                   className="px-4 py-1.5 rounded-xl bg-primary text-[#08090A] text-xs font-black shadow-sm shadow-primary/20 hover:opacity-90 transition-all disabled:opacity-50"
                 >
-                  {submittingReview ? "Submitting..." : `Submit Review (+${reviewRating * 20 + (reviewStatus === "Approved" ? 50 : 10)} GitPoints) →`}
+                  {submittingReview
+                    ? "Submitting..."
+                    : `Submit Review (+${reviewRating * 20 + (reviewStatus === "Approved" ? 50 : 10)} GitPoints) →`}
                 </button>
               </div>
             </form>
@@ -418,14 +502,18 @@ export default function MentorMentees() {
             <div className="px-4 py-3 border-b border-white/[0.08] bg-[#0A0C10] flex items-center justify-between shrink-0">
               <div className="flex items-center space-x-2.5">
                 <img
-                  src={inspectingMentee.avatar || "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150"}
+                  src={
+                    inspectingMentee.avatar ||
+                    "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150"
+                  }
                   alt={inspectingMentee.name}
                   className="w-8 h-8 rounded-lg border border-primary/30 object-cover"
                 />
                 <div>
                   <div className="flex items-center space-x-2">
                     <h3 className="text-xs font-bold text-foreground font-display">
-                      {inspectingMentee.name} / {inspectingMentee.project?.name || "Repository"}
+                      {inspectingMentee.name} /{" "}
+                      {inspectingMentee.project?.name || "Repository"}
                     </h3>
                     <span className="flex items-center space-x-1 px-1.5 py-0.5 rounded bg-primary/10 border border-primary/25 text-primary text-[9px] font-black uppercase">
                       <Lock className="w-2.5 h-2.5" />
@@ -433,7 +521,11 @@ export default function MentorMentees() {
                     </span>
                   </div>
                   <p className="text-[10px] text-muted-foreground">
-                    Branch: <span className="text-zinc-300 font-mono">{inspectingMentee.project?.branch || "main"}</span> · Student files are protected
+                    Branch:{" "}
+                    <span className="text-zinc-300 font-mono">
+                      {inspectingMentee.project?.branch || "main"}
+                    </span>{" "}
+                    · Student files are protected
                   </p>
                 </div>
               </div>
@@ -492,7 +584,8 @@ export default function MentorMentees() {
                       Project Files
                     </p>
                     <div className="space-y-1">
-                      {(inspectingMentee.project?.files && inspectingMentee.project.files.length > 0
+                      {(inspectingMentee.project?.files &&
+                      inspectingMentee.project.files.length > 0
                         ? inspectingMentee.project.files
                         : defaultSampleFiles
                       ).map((file, idx) => (
@@ -516,9 +609,15 @@ export default function MentorMentees() {
                   <div className="flex-1 flex flex-col bg-[#050608] overflow-hidden">
                     <div className="px-3 py-1.5 bg-[#0A0C10] border-b border-white/[0.06] flex items-center justify-between text-xs font-mono text-muted-foreground">
                       <span className="text-foreground text-[11px]">
-                        {((inspectingMentee.project?.files && inspectingMentee.project.files.length > 0
-                          ? inspectingMentee.project.files
-                          : defaultSampleFiles)[activeFileIndex] || defaultSampleFiles[0]).path}
+                        {
+                          (
+                            (inspectingMentee.project?.files &&
+                            inspectingMentee.project.files.length > 0
+                              ? inspectingMentee.project.files
+                              : defaultSampleFiles)[activeFileIndex] ||
+                            defaultSampleFiles[0]
+                          ).path
+                        }
                       </span>
                       <span className="text-[9px] text-primary bg-primary/10 px-1.5 py-0.5 rounded border border-primary/20">
                         🔒 Read-Only Mode
@@ -527,11 +626,16 @@ export default function MentorMentees() {
 
                     <div className="flex-1 p-3 overflow-auto font-mono text-[11px] text-zinc-100 leading-relaxed">
                       {(() => {
-                        const curFiles = inspectingMentee.project?.files && inspectingMentee.project.files.length > 0
-                          ? inspectingMentee.project.files
-                          : defaultSampleFiles;
-                        const activeF = curFiles[activeFileIndex] || curFiles[0];
-                        const lines = (activeF?.content || "// Empty file").split("\n");
+                        const curFiles =
+                          inspectingMentee.project?.files &&
+                          inspectingMentee.project.files.length > 0
+                            ? inspectingMentee.project.files
+                            : defaultSampleFiles;
+                        const activeF =
+                          curFiles[activeFileIndex] || curFiles[0];
+                        const lines = (
+                          activeF?.content || "// Empty file"
+                        ).split("\n");
 
                         return (
                           <div className="space-y-0.5">
@@ -540,7 +644,17 @@ export default function MentorMentees() {
                                 <span className="w-8 select-none text-zinc-600 text-right pr-3 shrink-0">
                                   {lIdx + 1}
                                 </span>
-                                <span className={line.startsWith("//") ? "text-zinc-500" : line.includes("import") || line.includes("export") || line.includes("function") ? "text-primary" : "text-zinc-200"}>
+                                <span
+                                  className={
+                                    line.startsWith("//")
+                                      ? "text-zinc-500"
+                                      : line.includes("import") ||
+                                          line.includes("export") ||
+                                          line.includes("function")
+                                        ? "text-primary"
+                                        : "text-zinc-200"
+                                  }
+                                >
                                   {line}
                                 </span>
                               </div>
@@ -558,11 +672,22 @@ export default function MentorMentees() {
                   <h4 className="text-[10px] font-bold uppercase text-muted-foreground tracking-wider mb-2">
                     Git Commit History
                   </h4>
-                  {(inspectingMentee.project?.commits && inspectingMentee.project.commits.length > 0
+                  {(inspectingMentee.project?.commits &&
+                  inspectingMentee.project.commits.length > 0
                     ? inspectingMentee.project.commits
                     : [
-                        { hash: "8f4a1c2", author: inspectingMentee.name, message: "feat: initial system architecture setup", timestamp: "Yesterday" },
-                        { hash: "3e9b0d1", author: inspectingMentee.name, message: "fix: token refresh race condition", timestamp: "2 days ago" },
+                        {
+                          hash: "8f4a1c2",
+                          author: inspectingMentee.name,
+                          message: "feat: initial system architecture setup",
+                          timestamp: "Yesterday",
+                        },
+                        {
+                          hash: "3e9b0d1",
+                          author: inspectingMentee.name,
+                          message: "fix: token refresh race condition",
+                          timestamp: "2 days ago",
+                        },
                       ]
                   ).map((c, i) => (
                     <div
@@ -571,15 +696,24 @@ export default function MentorMentees() {
                     >
                       <div className="space-y-0.5">
                         <div className="flex items-center space-x-2">
-                          <span className="font-mono text-xs text-primary font-bold">{c.hash}</span>
-                          <span className="text-xs font-bold text-foreground">{c.message}</span>
+                          <span className="font-mono text-xs text-primary font-bold">
+                            {c.hash}
+                          </span>
+                          <span className="text-xs font-bold text-foreground">
+                            {c.message}
+                          </span>
                         </div>
                         <p className="text-[10px] text-muted-foreground">
-                          Committed by <span className="text-foreground font-semibold">{c.author}</span>
+                          Committed by{" "}
+                          <span className="text-foreground font-semibold">
+                            {c.author}
+                          </span>
                         </p>
                       </div>
                       <span className="text-[10px] text-muted-foreground font-mono">
-                        {typeof c.timestamp === "object" ? "Recent" : c.timestamp}
+                        {typeof c.timestamp === "object"
+                          ? "Recent"
+                          : c.timestamp}
                       </span>
                     </div>
                   ))}
@@ -591,11 +725,20 @@ export default function MentorMentees() {
                   <h4 className="text-[10px] font-bold uppercase text-muted-foreground tracking-wider mb-2">
                     Project Collaborators & Members
                   </h4>
-                  {(inspectingMentee.project?.members && inspectingMentee.project.members.length > 0
+                  {(inspectingMentee.project?.members &&
+                  inspectingMentee.project.members.length > 0
                     ? inspectingMentee.project.members
                     : [
-                        { name: inspectingMentee.name, role: "Lead Developer", email: inspectingMentee.email },
-                        { name: "Elena Rostova", role: "Mentor Advisor", email: "elena@buildverse.io" },
+                        {
+                          name: inspectingMentee.name,
+                          role: "Lead Developer",
+                          email: inspectingMentee.email,
+                        },
+                        {
+                          name: "Elena Rostova",
+                          role: "Mentor Advisor",
+                          email: "elena@buildverse.io",
+                        },
                       ]
                   ).map((m, i) => (
                     <div
@@ -607,8 +750,12 @@ export default function MentorMentees() {
                           {m.name?.[0]}
                         </div>
                         <div>
-                          <p className="text-xs font-bold text-foreground">{m.name}</p>
-                          <p className="text-[10px] text-muted-foreground">{m.email}</p>
+                          <p className="text-xs font-bold text-foreground">
+                            {m.name}
+                          </p>
+                          <p className="text-[10px] text-muted-foreground">
+                            {m.email}
+                          </p>
                         </div>
                       </div>
                       <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-primary/10 text-primary border border-primary/20">
