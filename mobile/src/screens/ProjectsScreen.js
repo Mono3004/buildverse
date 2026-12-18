@@ -12,7 +12,10 @@ import {
   fetchIssues,
   createIssueApi,
   toggleIssueStatusApi,
+  commitProjectApi,
+  getCurrentUserSession,
 } from "../lib/api";
+import { useFocusEffect } from "@react-navigation/native";
 
 const JIRA_COLUMNS = [
   { id: "todo", title: "To Do", color: "#94A3B8" },
@@ -37,23 +40,7 @@ export default function ProjectsScreen({ navigation }) {
       const [pList, iList] = await Promise.all([fetchProjects(), fetchIssues()]);
       if (Array.isArray(pList)) {
         setProjects(
-          pList.map((p) => ({
-            ...p,
-            files: p.files || [
-              { path: "README.md", content: `# ${p.name}\n${p.description || "Project repository"}` },
-              { path: "src/index.js", content: `// ${p.name} entrypoint\nconsole.log("Ready");` },
-            ],
-            commits: p.commits || [
-              {
-                id: `c_${p.id}`,
-                author: "Developer",
-                message: "Initial commit: scaffold",
-                time: "Recently",
-                additions: 20,
-                deletions: 0,
-              },
-            ],
-          }))
+          pList.map((p) => ({ ...p, files: p.files || [], commits: p.commits || [] }))
         );
       }
       if (Array.isArray(iList)) {
@@ -65,9 +52,11 @@ export default function ProjectsScreen({ navigation }) {
     }
   };
 
-  React.useEffect(() => {
-    loadWorkspaceData();
-  }, []);
+  useFocusEffect(
+    React.useCallback(() => {
+      loadWorkspaceData();
+    }, [])
+  );
 
   // CREATE REPO MODAL
   const [showCreateRepoModal, setShowCreateRepoModal] = useState(false);
@@ -97,7 +86,7 @@ export default function ProjectsScreen({ navigation }) {
   const [jiraTitle, setJiraTitle] = useState("");
   const [jiraPriority, setJiraPriority] = useState("Medium");
   const [jiraStatus, setJiraStatus] = useState("todo");
-  const [jiraAssignee, setJiraAssignee] = useState("Alex Chen");
+  const [jiraAssignee, setJiraAssignee] = useState(getCurrentUserSession()?.user?.name || "");
 
   const filteredProjects = projects.filter((p) =>
     (p.name + p.description + p.tag).toLowerCase().includes(searchQuery.toLowerCase())
@@ -117,39 +106,19 @@ export default function ProjectsScreen({ navigation }) {
       status: "active",
     });
 
-    const created = {
-      ...saved,
-      id: saved.id || `repo-${Date.now()}`,
-      filesCount: 2,
-      commitsCount: 1,
-      additions: 20,
-      deletions: 0,
-      files: [
-        { path: "README.md", content: `# ${newRepoName.trim()}\nBuildVerse Project initialized.` },
-        { path: "src/index.js", content: `// Entrypoint\nconsole.log("App ready");` },
-      ],
-      commits: [
-        {
-          id: `c_${Date.now()}`,
-          author: "Developer",
-          message: "Initial commit: repository scaffold",
-          time: "Just now",
-          additions: 20,
-          deletions: 0,
-        },
-      ],
-    };
+    const created = { ...saved, files: saved.files || [], commits: saved.commits || [] };
 
     setProjects([created, ...projects.filter((p) => p.id !== created.id)]);
     setNewRepoName("");
     setNewRepoDesc("");
     setShowCreateRepoModal(false);
     setOpenRepo(created);
-    setActiveFilePath("src/index.js");
+    setActiveFilePath(created.files?.[1]?.path || created.files?.[0]?.path || null);
+    setEditedCodeContent(created.files?.[1]?.content || created.files?.[0]?.content || "");
   };
 
   // CREATE NEW FILE LOGIC
-  const handleCreateNewFile = () => {
+  const handleCreateNewFile = async () => {
     if (!newFilePath.trim()) {
       Alert.alert("Missing File Path", "Please enter a file path (e.g. src/utils.js).");
       return;
@@ -167,12 +136,13 @@ export default function ProjectsScreen({ navigation }) {
       content: newFileContent || `// ${formattedPath}\n// Created in BuildVerse\n`,
     };
 
+    const saved = await commitProjectApi(openRepo.id, {
+      message: `Add ${formattedPath}`,
+      files: [newFile],
+    });
     const updatedFiles = [...openRepo.files, newFile];
-    const updatedRepo = {
-      ...openRepo,
-      files: updatedFiles,
-      filesCount: updatedFiles.length,
-    };
+    const updatedRepo = saved || { ...openRepo, files: updatedFiles, filesCount: updatedFiles.length };
+    if (!saved) Alert.alert("Saved Locally", "Couldn't reach the server – this file isn't saved to the project yet.");
 
     setOpenRepo(updatedRepo);
     setProjects(projects.map((p) => (p.id === updatedRepo.id ? updatedRepo : p)));
@@ -196,37 +166,21 @@ export default function ProjectsScreen({ navigation }) {
     setTimeout(() => setRepoToast(""), 3500);
   };
 
-  const handleCommitCode = () => {
+  const handleCommitCode = async () => {
     if (!openRepo) return;
     const msg = commitMsg.trim() || `Update ${activeFilePath || "files"}`;
-    const newCommit = {
-      id: `c_${Date.now()}`,
-      author: "Alex Chen",
-      message: msg,
-      time: "Just now",
-      additions: 12,
-      deletions: 2,
-    };
+    const targetPath = activeFilePath || openRepo.files[0]?.path;
+    const target = openRepo.files.find((f) => f.path === targetPath);
+    const changedFiles = target ? [{ path: target.path, content: isEditingCode ? editedCodeContent : target.content }] : [];
 
-    // If code was edited, persist the active file changes
-    const updatedFiles = openRepo.files.map((f) => {
-      if (f.path === (activeFilePath || openRepo.files[0]?.path)) {
-        return { ...f, content: isEditingCode ? editedCodeContent : f.content };
-      }
-      return f;
-    });
+    const saved = await commitProjectApi(openRepo.id, { message: msg, files: changedFiles });
+    if (!saved) {
+      Alert.alert("Commit Failed", "Couldn't reach the BuildVerse server. Your changes are still in the editor – try again.");
+      return;
+    }
 
-    const updated = {
-      ...openRepo,
-      files: updatedFiles,
-      commitsCount: openRepo.commitsCount + 1,
-      additions: openRepo.additions + 12,
-      deletions: openRepo.deletions + 2,
-      commits: [newCommit, ...openRepo.commits],
-    };
-
-    setOpenRepo(updated);
-    setProjects(projects.map((p) => (p.id === updated.id ? updated : p)));
+    setOpenRepo(saved);
+    setProjects(projects.map((p) => (p.id === saved.id ? saved : p)));
     setCommitMsg("");
     setIsEditingCode(false);
     setRepoToast(`✓ Changes committed: "${msg}"`);
@@ -234,7 +188,7 @@ export default function ProjectsScreen({ navigation }) {
   };
 
   const handleCopyVsCodeCommands = () => {
-    const text = `git clone https://github.com/buildverse/${(openRepo?.name || "repo").toLowerCase().replace(/\\s+/g, "-")}.git\ncd ${(openRepo?.name || "repo").toLowerCase().replace(/\\s+/g, "-")}\ncode .\ngit add .\ngit commit -m "feat: sync from vs code"\ngit push origin main`;
+    const text = `git clone ${openRepo?.repoUrl ? openRepo.repoUrl.split("/tree/")[0] + ".git" : `https://github.com/buildverse/${(openRepo?.name || "repo").toLowerCase().replace(/\\s+/g, "-")}.git`}\ncd ${(openRepo?.name || "repo").toLowerCase().replace(/\\s+/g, "-")}\ncode .\ngit add .\ngit commit -m "feat: sync from vs code"\ngit push origin main`;
     if (Clipboard?.setString) {
       Clipboard.setString(text);
     }
@@ -258,7 +212,8 @@ export default function ProjectsScreen({ navigation }) {
       title: jiraTitle.trim(),
       priority: jiraPriority,
       status: jiraStatus,
-      assignee: jiraAssignee || "Assigned Engineer",
+      assignee: jiraAssignee || getCurrentUserSession()?.user?.name || "Unassigned",
+      projectId: openRepo?.id || projects[0]?.id,
     });
     setIssues([created, ...issues]);
     setJiraTitle("");

@@ -23,7 +23,7 @@ export default function MentorCoursesScreen({ navigation }) {
 
   const reloadCourses = async () => {
     setLoading(true);
-    const data = await fetchCourses();
+    const data = await fetchCourses({ mentorOnly: true });
     if (Array.isArray(data)) {
       setCourses(data);
     }
@@ -42,13 +42,16 @@ export default function MentorCoursesScreen({ navigation }) {
       return;
     }
 
-    await createCourse({
+    const created = await createCourse({
       title: title.trim(),
       level,
       summary: summary.trim() || "Advanced masterclass curriculum in software architecture.",
-      videoUrl: videoUrl.trim() || "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
-      mentor: "Elias Thorne (Lead Mentor)",
+      videoUrl: videoUrl.trim(),
     });
+    if (!created) {
+      Alert.alert("Not Saved", "Couldn't reach the BuildVerse server. Check that the backend is running and try again.");
+      return;
+    }
 
     await reloadCourses();
     setTitle("");

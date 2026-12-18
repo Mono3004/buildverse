@@ -219,14 +219,24 @@ export function getCurrentUserSession() {
   return currentUserSession;
 }
 
+const ACCOUNT_ROLES = ["student", "mentor", "admin"];
+
 export function setCurrentUserSession(userData) {
+  // Screens pass a display title (e.g. "Student Software Engineer") as `role`; keep the real
+  // account role from login so API filters (mentor vs student) keep working.
+  const given = String(userData.role || "");
+  const sameUser = currentUserSession.user?.email === userData.email;
+  const accountRole = ACCOUNT_ROLES.includes(given)
+    ? given
+    : (sameUser && currentUserSession.user?.role) || (/mentor/i.test(given) ? "mentor" : "student");
   currentUserSession = {
     isLoggedIn: true,
     user: {
       id: userData.id || userData._id || `u_${Date.now()}`,
       name: userData.name,
       email: userData.email,
-      role: userData.role || "student",
+      role: accountRole,
+      roleTitle: ACCOUNT_ROLES.includes(given) ? "" : given,
       avatar: userData.avatar || userData.avatarUrl || `https://api.dicebear.com/7.x/bottts/svg?seed=${userData.email || 'user'}`,
     },
     token: userData.token || currentUserSession.token,
@@ -243,58 +253,144 @@ export function logoutUserSession() {
 
 // ==================== PROJECTS CRUD ====================
 
+const relTime = (date) => {
+  if (!date) return "";
+  const m = Math.floor(Math.max(0, Date.now() - new Date(date).getTime()) / 60000);
+  if (m < 1) return "Just now";
+  if (m < 60) return `${m}m ago`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h}h ago`;
+  const d = Math.floor(h / 24);
+  return d === 1 ? "yesterday" : `${d} days ago`;
+};
+
+export function mapProject(item) {
+  const commits = (item.commits || []).map((c) => ({
+    id: c.hash || c.id || c._id,
+    author: c.author || "Developer",
+    message: c.message,
+    time: relTime(c.timestamp),
+    timestamp: c.timestamp,
+    additions: c.additions || 0,
+    deletions: c.deletions || 0,
+  }));
+  const files = (item.files || []).map((f) => ({ path: f.path, content: f.content || "" }));
+  const isDone = item.status === "Completed" || item.status === "completed" || item.progress === 100;
+  return {
+    id: item._id || item.id,
+    name: item.name,
+    description: item.description || "",
+    tag: isDone ? "Completed" : item.tag || "Active",
+    stack: item.stack || [],
+    progress: isDone ? 100 : item.progress || 0,
+    status: item.status || "active",
+    branch: item.branch || "main",
+    repoUrl: item.repoUrl || "",
+    ownerName: item.ownerName || "",
+    ownerEmail: item.ownerEmail || "",
+    mentorName: item.mentorName || "",
+    mentorEmail: item.mentorEmail || "",
+    members: (item.members || []).map((m, i) => ({
+      id: m._id || `${m.email}_${i}`,
+      name: m.name,
+      email: m.email,
+      role: m.role || "Collaborator",
+      avatar: `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(m.name || m.email || "U")}`,
+      status: "Joined ✓",
+    })),
+    files,
+    commits,
+    filesCount: files.length,
+    commitsCount: commits.length,
+    additions: commits.reduce((n, c) => n + c.additions, 0),
+    deletions: commits.reduce((n, c) => n + c.deletions, 0),
+    created_at: item.createdAt || item.created_at || new Date().toISOString(),
+  };
+}
+
+const upsertLocalProject = (p) => {
+  localProjects = localProjects.some((x) => x.id === p.id)
+    ? localProjects.map((x) => (x.id === p.id ? p : x))
+    : [p, ...localProjects];
+  return p;
+};
+
+// Students see projects they own or are a member of; mentors see projects they mentor.
 export async function fetchProjects() {
-  const json = await safeFetch(`${MONGO_API_BASE_URL}/projects`, {
+  const u = currentUserSession.user;
+  let q = "";
+  if (u?.email && currentUserSession.token !== "offline_token") {
+    q = u.role === "mentor"
+      ? `?mentorEmail=${encodeURIComponent(u.email)}`
+      : `?memberEmail=${encodeURIComponent(u.email)}`;
+  }
+  const json = await safeFetch(`${MONGO_API_BASE_URL}/projects${q}`, {
     method: 'GET',
     headers: { 'Accept': 'application/json' },
   });
 
   if (json && json.success && Array.isArray(json.data)) {
-    localProjects = json.data.map((item) => ({
-      id: item._id || item.id,
-      name: item.name,
-      description: item.description,
-      tag: item.tag || (item.status === 'Completed' ? 'Completed' : 'Active'),
-      progress: item.status === 'Completed' ? 100 : (item.progress || 0),
-      status: item.status || 'active',
-      created_at: item.createdAt || item.created_at || new Date().toISOString(),
-    }));
-    return localProjects;
+    localProjects = json.data.map(mapProject);
   }
-
   return localProjects;
 }
 
-export async function createProjectApi(userId, projectData) {
+export async function fetchProjectApi(projectId) {
+  const json = await safeFetch(`${MONGO_API_BASE_URL}/projects/${projectId}`);
+  return json && json.data ? upsertLocalProject(mapProject(json.data)) : null;
+}
+
+export async function createProjectApi(_userId, projectData) {
+  const u = currentUserSession.user;
   const json = await safeFetch(`${MONGO_API_BASE_URL}/projects`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(projectData),
+    body: JSON.stringify({ ...projectData, userEmail: u?.email, stack: projectData.tag ? [projectData.tag] : [] }),
   });
 
   if (json && json.success && json.data) {
-    const item = json.data;
-    const mapped = {
-      id: item._id || item.id,
-      name: item.name,
-      description: item.description,
-      tag: item.tag || projectData.tag || 'Active',
-      progress: item.progress || 0,
-      status: item.status || 'active',
-      created_at: item.createdAt || new Date().toISOString(),
-    };
-    localProjects = [mapped, ...localProjects];
-    return mapped;
+    return upsertLocalProject(mapProject(json.data));
   }
 
-  const fallbackProject = {
+  const fallbackProject = mapProject({
     id: `p_${Date.now()}`,
     ...projectData,
-    created_at: new Date().toISOString(),
-  };
+    files: [{ path: "README.md", content: `# ${projectData.name}\n${projectData.description || ""}` }],
+    commits: [],
+  });
+  return upsertLocalProject(fallbackProject);
+}
 
-  localProjects = [fallbackProject, ...localProjects];
-  return fallbackProject;
+// patch: any of name, description, tag, progress, status, repoUrl
+export async function updateProjectApi(projectId, patch) {
+  const json = await safeFetch(`${MONGO_API_BASE_URL}/projects/${projectId}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(patch),
+  });
+  if (json && json.data) return upsertLocalProject(mapProject(json.data));
+  return null;
+}
+
+// Writes files and records one commit authored by the logged-in user.
+export async function commitProjectApi(projectId, { message, files = [], deletePaths = [] }) {
+  const json = await safeFetch(`${MONGO_API_BASE_URL}/projects/${projectId}/commit`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ message, files, deletePaths, author: currentUserSession.user?.name }),
+  });
+  if (json && json.data) return upsertLocalProject(mapProject(json.data));
+  return null;
+}
+
+export async function addProjectMemberApi(projectId, { email, name, role }) {
+  const json = await safeFetch(`${MONGO_API_BASE_URL}/projects/${projectId}/members`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, name, role }),
+  });
+  if (json && json.data) return upsertLocalProject(mapProject(json.data));
+  return null;
 }
 
 export async function deleteProjectApi(projectId) {
@@ -306,48 +402,56 @@ export async function deleteProjectApi(projectId) {
 
 // ==================== ISSUES / JIRA CRUD ====================
 
-export async function fetchIssues() {
-  const json = await safeFetch(`${MONGO_API_BASE_URL}/issues`, {
-    method: 'GET',
-    headers: { 'Accept': 'application/json' },
-  });
+const normPriority = (p) => {
+  const v = String(p || "Medium").toLowerCase();
+  return v === "high" ? "High" : v === "low" ? "Low" : "Medium";
+};
+
+const mapIssue = (item) => ({
+  id: item._id || item.id,
+  project_id: item.projectId || item.project_id,
+  title: item.title,
+  description: item.description || "",
+  priority: item.priority || 'Medium',
+  status: item.status || (item.resolved ? 'done' : 'todo'),
+  assignee: item.assignee || 'Unassigned',
+  resolved: !!item.resolved,
+  resolved_at: item.resolvedAt || item.resolved_at,
+});
+
+// fetchIssues() -> issues of the user's projects; fetchIssues(projectId) -> one project's issues
+export async function fetchIssues(projectId) {
+  const json = await safeFetch(
+    `${MONGO_API_BASE_URL}/issues${projectId ? `?projectId=${projectId}` : ""}`,
+    { method: 'GET', headers: { 'Accept': 'application/json' } }
+  );
 
   if (json && json.success && Array.isArray(json.data)) {
-    localIssues = json.data.map((item) => ({
-      id: item._id || item.id,
-      project_id: item.projectId || item.project_id,
-      title: item.title,
-      priority: item.priority || 'Medium',
-      status: item.status || (item.resolved ? 'done' : 'todo'),
-      assignee: item.assignee || 'Assigned Engineer',
-      resolved: !!item.resolved,
-      resolved_at: item.resolvedAt || item.resolved_at,
-    }));
-    return localIssues;
+    let list = json.data.map(mapIssue);
+    if (!projectId && currentUserSession.user && currentUserSession.token !== "offline_token") {
+      const mine = new Set(localProjects.map((p) => String(p.id)));
+      list = list.filter((i) => !i.project_id || mine.has(String(i.project_id)));
+    }
+    if (!projectId) localIssues = list;
+    return list;
   }
 
-  return localIssues;
+  return projectId ? localIssues.filter((i) => i.project_id === projectId) : localIssues;
 }
 
 export async function createIssueApi(issueData) {
   const json = await safeFetch(`${MONGO_API_BASE_URL}/issues`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(issueData),
+    body: JSON.stringify({
+      ...issueData,
+      priority: normPriority(issueData.priority),
+      projectId: issueData.projectId || issueData.project_id,
+    }),
   });
 
   if (json && json.success && json.data) {
-    const item = json.data;
-    const mapped = {
-      id: item._id || item.id,
-      project_id: item.projectId || item.project_id,
-      title: item.title,
-      priority: item.priority || 'Medium',
-      status: item.status || 'todo',
-      assignee: item.assignee || issueData.assignee || 'Assigned Engineer',
-      resolved: !!item.resolved,
-      resolved_at: item.resolvedAt,
-    };
+    const mapped = mapIssue(json.data);
     localIssues = [mapped, ...localIssues];
     return mapped;
   }
@@ -355,6 +459,7 @@ export async function createIssueApi(issueData) {
   const fallback = {
     id: `i_${Date.now()}`,
     ...issueData,
+    priority: normPriority(issueData.priority),
     status: issueData.status || 'todo',
     resolved: false,
     resolved_at: null,
@@ -364,18 +469,24 @@ export async function createIssueApi(issueData) {
 }
 
 export async function toggleIssueStatusApi(issueId, newStatus) {
-  const isDone = newStatus === 'Completed' || newStatus === 'done';
+  const status = newStatus === 'Completed' ? 'done' : newStatus;
+  const isDone = status === 'done';
   await safeFetch(`${MONGO_API_BASE_URL}/issues/${issueId}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ status: newStatus, resolved: isDone }),
+    body: JSON.stringify({ status, resolved: isDone }),
   });
 
   localIssues = localIssues.map((i) =>
     i.id === issueId
-      ? { ...i, status: newStatus, resolved: isDone, resolved_at: isDone ? new Date().toISOString() : null }
+      ? { ...i, status, resolved: isDone, resolved_at: isDone ? new Date().toISOString() : null }
       : i
   );
+}
+
+export async function deleteIssueApi(issueId) {
+  await safeFetch(`${MONGO_API_BASE_URL}/issues/${issueId}`, { method: 'DELETE' });
+  localIssues = localIssues.filter((i) => i.id !== issueId);
 }
 
 // ==================== COURSES / MASTERCLASSES CRUD ====================
@@ -478,3 +589,31 @@ export const CHANNEL_MESSAGES_MAP = {
   general: [],
 };
 
+
+// ==================== MY PROFILE ====================
+
+// Full record of the logged-in user (bio, skills, github, createdAt, …) or null.
+export async function fetchMyProfileApi() {
+  const email = currentUserSession.user?.email;
+  if (!email) return null;
+  const json = await safeFetch(`${MONGO_API_BASE_URL}/users`);
+  const list = json && Array.isArray(json.data) ? json.data : [];
+  return list.find((u) => (u.email || "").toLowerCase() === email.toLowerCase()) || null;
+}
+
+// patch: { name, bio, github, avatarUrl, skills, company }
+export async function saveMyProfileApi(patch) {
+  const u = currentUserSession.user;
+  if (!u?.email) return null;
+  const json = await safeFetch(`${MONGO_API_BASE_URL}/users/profile`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ...patch, email: u.email }),
+  });
+  if (json && json.success) {
+    if (patch.name) currentUserSession.user = { ...u, name: patch.name };
+    if (patch.avatarUrl) currentUserSession.user = { ...currentUserSession.user, avatar: patch.avatarUrl };
+    return json.data || true;
+  }
+  return null;
+}

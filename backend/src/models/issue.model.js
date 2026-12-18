@@ -4,6 +4,7 @@ const issueSchema = new Schema(
   {
     projectId: { type: Schema.Types.ObjectId, ref: "Project", index: true },
     title: { type: String, required: true, trim: true },
+    description: { type: String, default: "" },
     priority: { type: String, enum: ["Low", "Medium", "High"], default: "Medium" },
     status: { type: String, enum: ["todo", "in_progress", "in_review", "done"], default: "todo" },
     assignee: { type: String, default: "Elias Thorne" },

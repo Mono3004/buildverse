@@ -1,5 +1,17 @@
 const CommunityPost = require("../models/community.model");
 const Notification = require("../models/notification.model");
+const mongoose = require("mongoose");
+
+const validId = (id) => (id && mongoose.Types.ObjectId.isValid(String(id)) ? String(id) : null);
+const normEmail = (e) => (typeof e === "string" ? e.toLowerCase().trim() : "");
+// Identity of the caller: req.user if set, else explicit body/query fields.
+const callerOf = (req) => {
+  const src = { ...(req.query || {}), ...(req.body || {}) };
+  return {
+    email: normEmail(src.userEmail || src.email || req.user?.email),
+    userId: validId(req.user?.id || src.userId || src.authorId),
+  };
+};
 
 const INITIAL_POSTS = [
   {
@@ -37,13 +49,15 @@ const INITIAL_POSTS = [
 ];
 
 // GET /api/v1/community
-exports.getPosts = async (_req, res, next) => {
+exports.getPosts = async (req, res, next) => {
   try {
     let posts = await CommunityPost.find().sort({ createdAt: -1 });
 
     if (posts.length === 0) {
       posts = await CommunityPost.insertMany(INITIAL_POSTS);
     }
+
+    const { email, userId } = callerOf(req);
 
     res.json({
       success: true,
@@ -61,7 +75,13 @@ exports.getPosts = async (_req, res, next) => {
         likes: p.likes || 0,
         likedBy: p.likedBy || [],
         comments: p.comments || [],
+        likedByMe: Boolean(
+          (email && (p.likedBy || []).includes(email)) ||
+          (userId && (p.likedBy || []).includes(userId))
+        ),
+        isMine: Boolean(userId && p.authorId && String(p.authorId) === userId),
         createdAt: p.createdAt,
+        updatedAt: p.updatedAt,
       })),
     });
   } catch (err) {
@@ -72,19 +92,21 @@ exports.getPosts = async (_req, res, next) => {
 // POST /api/v1/community
 exports.createPost = async (req, res, next) => {
   try {
-    const { author, authorRole, avatar, title, content, tag, link } = req.body;
+    const { author, authorRole, avatar, title, tag, link, authorId } = req.body;
+    // Details are optional for clients that only send a title; fall back to it.
+    const content = (req.body.content || req.body.body || "").trim() || (title || "").trim();
 
-    if (!title || !content) {
+    if (!title || !title.trim() || !content) {
       return res.status(400).json({ success: false, message: "Title and content are required" });
     }
 
     const post = await CommunityPost.create({
       author: author || req.user?.name || "Developer",
-      authorId: req.user?.id,
+      authorId: validId(req.user?.id || authorId || req.body.userId) || undefined,
       authorRole: authorRole || req.user?.role || "student",
       avatar: avatar || req.user?.avatarUrl || "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150",
       title: title.trim(),
-      content: content.trim(),
+      content,
       tag: tag || "Showcase",
       link: link || "",
       likes: 0,
@@ -102,7 +124,10 @@ exports.createPost = async (req, res, next) => {
 exports.toggleLike = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const userIdentifier = req.body.userEmail || req.user?.email || "guest";
+    const userIdentifier =
+      normEmail(req.body.userEmail || req.user?.email) ||
+      (req.body.userId ? String(req.body.userId) : "") ||
+      "guest";
 
     const post = await CommunityPost.findById(id);
     if (!post) {
@@ -134,7 +159,7 @@ exports.toggleLike = async (req, res, next) => {
 exports.addComment = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const { author, authorRole, avatar, text } = req.body;
+    const { author, authorRole, avatar, text, authorId, userId } = req.body;
 
     if (!text || !text.trim()) {
       return res.status(400).json({ success: false, message: "Comment text is required" });
@@ -147,7 +172,7 @@ exports.addComment = async (req, res, next) => {
 
     const comment = {
       author: author || req.user?.name || "Member",
-      authorId: req.user?.id,
+      authorId: validId(req.user?.id || authorId || userId) || undefined,
       authorRole: authorRole || req.user?.role || "student",
       avatar: avatar || "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150",
       text: text.trim(),
@@ -158,7 +183,7 @@ exports.addComment = async (req, res, next) => {
     await post.save();
 
     // Create notification for the post author if someone commented
-    if (post.authorId && String(post.authorId) !== String(req.user?.id)) {
+    if (post.authorId && String(post.authorId) !== String(comment.authorId)) {
       await Notification.create({
         userId: post.authorId,
         type: "review_received",
@@ -171,7 +196,8 @@ exports.addComment = async (req, res, next) => {
 
     res.status(201).json({
       success: true,
-      data: comment,
+      data: post.comments[post.comments.length - 1] || comment,
+      comments: post.comments,
       commentsCount: post.comments.length,
     });
   } catch (err) {
@@ -183,8 +209,49 @@ exports.addComment = async (req, res, next) => {
 exports.deletePost = async (req, res, next) => {
   try {
     const { id } = req.params;
+    const { userId } = callerOf(req);
+
+    // When the caller identifies itself, only the author may delete.
+    if (userId) {
+      const post = await CommunityPost.findById(id);
+      if (!post) {
+        return res.status(404).json({ success: false, message: "Post not found" });
+      }
+      if (post.authorId && String(post.authorId) !== userId) {
+        return res.status(403).json({ success: false, message: "You can only delete your own posts" });
+      }
+    }
+
     await CommunityPost.findByIdAndDelete(id);
     res.json({ success: true, message: "Post deleted successfully" });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// PUT /api/v1/community/:id  (author only)
+exports.updatePost = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const { userId } = callerOf(req);
+
+    const post = await CommunityPost.findById(id);
+    if (!post) {
+      return res.status(404).json({ success: false, message: "Post not found" });
+    }
+    if (!userId || !post.authorId || String(post.authorId) !== userId) {
+      return res.status(403).json({ success: false, message: "You can only edit your own posts" });
+    }
+
+    const { title, tag, link } = req.body;
+    const content = req.body.content ?? req.body.body;
+    if (typeof title === "string" && title.trim()) post.title = title.trim();
+    if (typeof content === "string") post.content = content.trim() || post.title;
+    if (typeof tag === "string" && tag) post.tag = tag;
+    if (typeof link === "string") post.link = link.trim();
+    await post.save();
+
+    res.json({ success: true, data: post });
   } catch (err) {
     next(err);
   }

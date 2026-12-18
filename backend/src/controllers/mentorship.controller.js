@@ -2,100 +2,75 @@ const User = require("../models/user.model");
 const Project = require("../models/project.model");
 const Review = require("../models/review.model");
 
-// Initial mock seeds if DB review collection is empty
-const INITIAL_REVIEWS = [
-  {
-    student: "Aarav Patel",
-    project: "Distributed Microservices Architecture",
-    PR: "PR #14: Implement Kafka Event Bus & Dead-Letter Queue",
-    status: "Pending",
-    rating: 0,
-    gitPoints: 0,
-    query: "Need advice on partition rebalancing handling under spike traffic.",
-    comments: [
-      {
-        author: "Aarav Patel",
-        text: "I set up the partition consumer group, but need a check on fault tolerance.",
-        isMentor: false,
-        createdAt: new Date(Date.now() - 3600000),
-      },
-    ],
-    mentor: "Elena Rostova",
-  },
-  {
-    student: "Priya Sharma",
-    project: "Fintech Mobile Core",
-    PR: "PR #8: Biometric Auth & Offline SQLite Sync",
-    status: "Approved",
-    rating: 5,
-    gitPoints: 100,
-    query: "All edge-cases for biometric fallback have been verified on Android/iOS.",
-    comments: [
-      {
-        author: "Elena Rostova",
-        text: "Clean architecture! Token encryption is verified with secure keychain storage.",
-        isMentor: true,
-        createdAt: new Date(Date.now() - 7200000),
-      },
-    ],
-    mentor: "Elena Rostova",
-  },
-];
-
-// GET /api/v1/mentorship/mentees
-exports.getMentees = async (_req, res, next) => {
+// GET /api/v1/mentorship/mentees?mentorEmail=
+// With mentorEmail: only students whose projects that mentor is assigned to.
+exports.getMentees = async (req, res, next) => {
   try {
-    const students = await User.find({ role: "student" }).sort({ createdAt: -1 });
-    const projects = await Project.find().sort({ createdAt: -1 });
+    const mentorEmail = String(req.query.mentorEmail || "").toLowerCase().trim();
+    const projectFilter = mentorEmail ? { mentorEmail } : {};
+    const projects = await Project.find(projectFilter).sort({ createdAt: -1 });
 
-    const mentees = students.map((s, idx) => {
-      // Find project associated with this student or assign one
-      const assignedProject = projects.find((p) => String(p.userId) === String(s._id)) ||
-        projects[idx % (projects.length || 1)] || null;
+    let students;
+    if (mentorEmail) {
+      const emails = new Set();
+      projects.forEach((p) => {
+        if (p.ownerEmail) emails.add(p.ownerEmail);
+        (p.members || []).forEach((m) => m.email && emails.add(m.email));
+      });
+      students = await User.find({ role: "student", email: { $in: [...emails] } }).sort({ createdAt: -1 });
+    } else {
+      students = await User.find({ role: "student" }).sort({ createdAt: -1 });
+    }
 
-      // Project files for Read-Only Inspection
-      const sampleFiles = [
-        { path: "src/App.jsx", content: "// Main Application Component\nimport React from 'react';\n\nexport default function App() {\n  return (\n    <div className='app-container'>\n      <h1>BuildVerse Engineering Project</h1>\n      <p>Status: Active Deployment</p>\n    </div>\n  );\n}" },
-        { path: "src/config/database.js", content: "// Database configuration\nconst mongoose = require('mongoose');\n\nconst connectDB = async () => {\n  try {\n    await mongoose.connect(process.env.MONGO_URI);\n    console.log('MongoDB Connected');\n  } catch (err) {\n    console.error(err.message);\n  }\n};\n\nmodule.exports = connectDB;" },
-        { path: "package.json", content: '{\n  "name": "buildverse-mentee-project",\n  "version": "1.0.0",\n  "dependencies": {\n    "react": "^18.3.1",\n    "mongoose": "^8.0.0"\n  }\n}' },
-        { path: "README.md", content: "# Project Workspace\n\nBuilt under BuildVerse mentorship guidance.\n- 100% test coverage\n- Monitored microservices" },
-      ];
+    const pendingByStudent = {};
+    const pending = await Review.find({ status: { $in: ["Pending", "Under Review"] } }).select("studentEmail student");
+    pending.forEach((r) => {
+      const k = r.studentEmail || r.student;
+      pendingByStudent[k] = (pendingByStudent[k] || 0) + 1;
+    });
 
-      const files = assignedProject && assignedProject.files && assignedProject.files.length > 0
-        ? assignedProject.files
-        : sampleFiles;
-
-      const commits = assignedProject && assignedProject.commits && assignedProject.commits.length > 0
-        ? assignedProject.commits
-        : [
-            { hash: "8f4a1c2", author: s.name, message: "feat: initial system architecture setup", timestamp: new Date(Date.now() - 86400000 * 2) },
-            { hash: "3e9b0d1", author: s.name, message: "fix: resolve token refresh race condition", timestamp: new Date(Date.now() - 86400000) },
-          ];
-
-      const members = [
-        { name: s.name, role: "Lead Developer", email: s.email },
-        { name: "Elena Rostova", role: "Mentor Advisor", email: "elena@buildverse.io" },
-      ];
-
+    const mentees = students.map((s) => {
+      const owned = projects.filter(
+        (p) =>
+          p.ownerEmail === s.email ||
+          String(p.userId) === String(s._id) ||
+          (p.members || []).some((m) => m.email === s.email)
+      );
+      const p = owned.find((op) => op.ownerEmail === s.email) || owned[0] || null;
+      const lastCommit = p?.commits?.[0];
+      const pendingCount = pendingByStudent[s.email] || pendingByStudent[s.name] || 0;
       return {
         id: s._id,
         name: s.name,
         email: s.email,
-        bio: s.bio || "Full-Stack Engineer building distributed architectures.",
-        avatar: s.avatarUrl || `https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150`,
-        gitPoints: s.gitPoints || s.buildverseScore || 150,
-        buildverseScore: s.buildverseScore || s.gitPoints || 150,
-        project: {
-          id: assignedProject ? assignedProject._id : `proj_${s._id}`,
-          name: assignedProject ? assignedProject.name : `${s.name}'s Engineering System`,
-          description: assignedProject?.description || "High-performance full-stack web and cloud microservices application.",
-          progress: assignedProject ? assignedProject.progress : 45,
-          branch: assignedProject?.branch || "main",
-          status: assignedProject && assignedProject.progress === 100 ? "Completed" : "Active Building",
-          files,
-          commits,
-          members,
-        },
+        bio: s.bio || "",
+        avatar: s.avatarUrl || `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(s.name)}`,
+        gitPoints: s.gitPoints || 0,
+        buildverseScore: s.buildverseScore || s.gitPoints || 0,
+        skills: s.skills || [],
+        github: s.github || "",
+        track: (p?.stack || []).slice(0, 2).join(" · ") || "Full Stack",
+        status: pendingCount ? "Review Needed" : "Active",
+        progress: p ? p.progress : 0,
+        pendingReviews: pendingCount,
+        lastCommit: lastCommit?.message || "",
+        commitTime: lastCommit?.timestamp || null,
+        projects: owned.map((op) => ({ id: op._id, name: op.name, progress: op.progress, repoUrl: op.repoUrl })),
+        project: p
+          ? {
+              id: p._id,
+              name: p.name,
+              description: p.description,
+              progress: p.progress,
+              branch: p.branch || "main",
+              repoUrl: p.repoUrl || "",
+              status: p.progress === 100 ? "Completed" : "Active Building",
+              files: p.files || [],
+              commits: p.commits || [],
+              members: p.members || [],
+              mentorName: p.mentorName,
+            }
+          : null,
       };
     });
 
@@ -108,11 +83,15 @@ exports.getMentees = async (_req, res, next) => {
 // GET /api/v1/mentorship/reviews
 exports.getReviews = async (req, res, next) => {
   try {
-    const { userId, studentName, role } = req.query;
+    const { userId, studentName } = req.query;
+    const mentorEmail = String(req.query.mentorEmail || "").toLowerCase().trim();
+    const studentEmail = String(req.query.studentEmail || "").toLowerCase().trim();
 
     let query = {};
+    if (mentorEmail) query = { mentorEmail };
+    else if (studentEmail) query = { studentEmail };
 
-    if (userId) {
+    if (!mentorEmail && !studentEmail && userId) {
       // Find user to get their name for name-based matching
       let studentId = null;
       let namePattern = null;
@@ -130,16 +109,11 @@ exports.getReviews = async (req, res, next) => {
         if (namePattern) conditions.push({ student: namePattern });
         query = { $or: conditions };
       }
-    } else if (studentName) {
+    } else if (!mentorEmail && !studentEmail && studentName) {
       query = { student: new RegExp(studentName, "i") };
     }
 
-    let reviews = await Review.find(query).sort({ createdAt: -1 });
-
-    // Only seed defaults if no userId filter (i.e., admin/mentor view)
-    if (reviews.length === 0 && !userId && !studentName) {
-      reviews = await Review.insertMany(INITIAL_REVIEWS);
-    }
+    const reviews = await Review.find(query).sort({ createdAt: -1 });
 
     res.json({
       success: true,
@@ -156,7 +130,10 @@ exports.getReviews = async (req, res, next) => {
         rating: r.rating || 0,
         gitPoints: r.gitPoints || 0,
         comments: r.comments || [],
-        mentor: r.mentor || "Elena Rostova",
+        mentor: r.mentor || "",
+        mentorEmail: r.mentorEmail || "",
+        studentEmail: r.studentEmail || "",
+        prUrl: r.prUrl || "",
         createdAt: r.createdAt,
       })),
     });
@@ -168,30 +145,52 @@ exports.getReviews = async (req, res, next) => {
 // POST /api/v1/mentorship/reviews
 exports.createReview = async (req, res, next) => {
   try {
-    const { student, project, PR, query } = req.body;
+    const { student, project, PR, query, studentEmail, mentor, mentorEmail, prUrl, projectId, status, rating, comment } = req.body;
+    const validStatus = ["Pending", "Approved", "Changes Requested", "Under Review"].includes(status) ? status : "Pending";
+    const stars = Math.min(5, Math.max(0, Number(rating) || 0));
     if (!student || !PR) {
       return res.status(400).json({ success: false, message: "Student and PR title are required" });
     }
 
     // Try finding matching student user
-    const studentUser = await User.findOne({
-      $or: [{ name: new RegExp(student, "i") }, { email: new RegExp(student, "i") }],
-    });
+    const escapeRe = (v) => String(v).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const studentUser = studentEmail
+      ? await User.findOne({ email: String(studentEmail).toLowerCase().trim() })
+      : await User.findOne({
+          $or: [{ name: new RegExp(`^${escapeRe(student)}$`, "i") }, { email: String(student).toLowerCase() }],
+        });
+    let mentorUser = mentorEmail ? await User.findOne({ email: String(mentorEmail).toLowerCase().trim() }) : null;
+    let linkedProject = projectId && /^[0-9a-fA-F]{24}$/.test(projectId) ? await Project.findById(projectId) : null;
+    if (!linkedProject && studentUser) linkedProject = await Project.findOne({ ownerEmail: studentUser.email });
+    if (!mentorUser && linkedProject?.mentorEmail) mentorUser = await User.findOne({ email: linkedProject.mentorEmail });
 
     const newReview = await Review.create({
       student: student.trim(),
       studentId: studentUser ? studentUser._id : undefined,
-      project: project?.trim() || "Workspace Project",
+      studentEmail: studentUser?.email || String(studentEmail || "").toLowerCase(),
+      project: project?.trim() || linkedProject?.name || "Workspace Project",
+      projectId: linkedProject?._id,
+      prUrl: prUrl || "",
       PR: PR.trim(),
-      status: "Pending",
+      status: validStatus,
       query: query || "",
-      rating: 0,
-      gitPoints: 0,
+      rating: stars,
+      gitPoints: (validStatus === "Approved" ? 50 : 0) + stars * 20,
       comments: query
-        ? [{ author: "Student", text: query, isMentor: false, createdAt: new Date() }]
+        ? [{ author: studentUser?.name || student, text: query, isMentor: false, createdAt: new Date() }]
         : [],
-      mentor: "Elena Rostova",
+      mentor: mentorUser?.name || mentor || "",
+      mentorEmail: mentorUser?.email || String(mentorEmail || "").toLowerCase(),
+      mentorId: mentorUser?._id,
     });
+
+    if (comment && String(comment).trim()) {
+      newReview.comments.push({ author: mentorUser?.name || mentor || "Mentor", text: String(comment).trim(), isMentor: true });
+      await newReview.save();
+    }
+    if (studentUser && newReview.gitPoints > 0) {
+      await User.findByIdAndUpdate(studentUser._id, { $inc: { gitPoints: newReview.gitPoints, buildverseScore: newReview.gitPoints } });
+    }
 
     res.status(201).json({
       success: true,
@@ -207,6 +206,9 @@ exports.createReview = async (req, res, next) => {
         gitPoints: newReview.gitPoints,
         comments: newReview.comments,
         mentor: newReview.mentor,
+        mentorEmail: newReview.mentorEmail,
+        studentEmail: newReview.studentEmail,
+        prUrl: newReview.prUrl,
         createdAt: newReview.createdAt,
       },
     });

@@ -6,7 +6,14 @@ import GlassCard from "../components/GlassCard";
 import CustomButton from "../components/CustomButton";
 import CertificateModal from "../components/CertificateModal";
 import { useUserRole } from "../context/UserRoleContext";
-import { logoutUserSession } from "../lib/api";
+import {
+  logoutUserSession,
+  getCurrentUserSession,
+  fetchMyProfileApi,
+  saveMyProfileApi,
+  fetchProjects,
+} from "../lib/api";
+import { useFocusEffect } from "@react-navigation/native";
 import { darkColors, lightColors, theme, useThemeMode } from "../theme";
 
 const INITIAL_USER = {
@@ -35,7 +42,68 @@ export default function ProfileScreen({ navigation }) {
   const colors = themeMode?.themeColors || (isDarkMode ? darkColors : lightColors);
   const { logout, role } = useUserRole();
 
-  const [user, setUser] = useState(INITIAL_USER);
+  // Start from the logged-in account, then fill in the full profile from the API.
+  const [user, setUser] = useState(() => {
+    const me = getCurrentUserSession()?.user;
+    return me
+      ? {
+          ...INITIAL_USER,
+          name: me.name,
+          email: me.email,
+          username: `@${(me.email || "").split("@")[0]}`,
+          role: me.roleTitle || (me.role === "mentor" ? "Mentor" : "Student Engineer"),
+          avatar: me.avatar || INITIAL_USER.avatar,
+          bio: "",
+          location: "",
+          website: "",
+          skills: [],
+        }
+      : INITIAL_USER;
+  });
+  const [myProjects, setMyProjects] = useState(USER_PROJECTS);
+
+  useFocusEffect(
+    React.useCallback(() => {
+      let alive = true;
+      fetchMyProfileApi().then((p) => {
+        if (!alive || !p) return;
+        setUser((prev) => ({
+          ...prev,
+          name: p.name || prev.name,
+          email: p.email || prev.email,
+          bio: p.bio || prev.bio,
+          website: p.github || prev.website,
+          location: p.company || prev.location,
+          skills: Array.isArray(p.skills) ? p.skills : prev.skills,
+          avatar: p.avatar || prev.avatar,
+          joined: p.createdAt
+            ? new Date(p.createdAt).toLocaleDateString("en-US", { month: "long", year: "numeric" })
+            : prev.joined,
+        }));
+      });
+      fetchProjects().then((list) => {
+        if (!alive || !Array.isArray(list) || !getCurrentUserSession()?.user) return;
+        const me = getCurrentUserSession().user;
+        setMyProjects(
+          list.map((p) => ({
+            id: p.id,
+            name: p.name,
+            tag: p.tag,
+            progress: p.progress,
+            role:
+              p.ownerEmail === me.email
+                ? "Owner"
+                : p.mentorEmail === me.email
+                ? "Mentor"
+                : p.members?.find((m) => m.email === me.email)?.role || "Contributor",
+          }))
+        );
+      });
+      return () => {
+        alive = false;
+      };
+    }, [])
+  );
   const [activeTab, setActiveTab] = useState("overview"); // overview | projects | badges
   const [showEditModal, setShowEditModal] = useState(false);
   const [showCertModal, setShowCertModal] = useState(false);
@@ -117,7 +185,7 @@ export default function ProfileScreen({ navigation }) {
     setEditSkills(editSkills.filter((s) => s !== skill));
   };
 
-  const handleSaveProfile = () => {
+  const handleSaveProfile = async () => {
     const updated = {
       ...user,
       name: editName.trim() || user.name,
@@ -132,6 +200,18 @@ export default function ProfileScreen({ navigation }) {
     };
     setUser(updated);
     setShowEditModal(false);
+    const saved = await saveMyProfileApi({
+      name: updated.name,
+      bio: updated.bio,
+      github: updated.website,
+      company: updated.location,
+      avatarUrl: updated.avatar,
+      skills: updated.skills,
+    });
+    if (!saved && getCurrentUserSession()?.user) {
+      Alert.alert("Not Saved", "Couldn't reach the BuildVerse server. Your changes are only on this device.");
+      return;
+    }
     setSavedToast(true);
     setTimeout(() => setSavedToast(false), 3000);
   };
@@ -349,7 +429,7 @@ export default function ProfileScreen({ navigation }) {
         {/* SUB-TAB 2: CONTRIBUTED PROJECTS */}
         {activeTab === "projects" && (
           <View style={styles.tabSection}>
-            {USER_PROJECTS.map((proj) => (
+            {myProjects.map((proj) => (
               <GlassCard key={proj.id} elevated style={styles.projectCard}>
                 <View style={styles.projectTopRow}>
                   <View style={[styles.projectTagPill, { backgroundColor: "rgba(59, 130, 246, 0.15)", borderColor: "rgba(59, 130, 246, 0.3)" }]}>

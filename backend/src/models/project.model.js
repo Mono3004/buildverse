@@ -5,6 +5,8 @@ const commitSchema = new Schema({
   author: { type: String, default: "Developer" },
   message: { type: String, required: true },
   timestamp: { type: Date, default: Date.now },
+  additions: { type: Number, default: 0 },
+  deletions: { type: Number, default: 0 },
 });
 
 const fileSchema = new Schema({
@@ -20,6 +22,11 @@ const projectSchema = new Schema(
     progress: { type: Number, default: 0, min: 0, max: 100 },
     status: { type: String, default: "active" },
     branch: { type: String, default: "main" },
+    repoUrl: { type: String, default: "" },
+    stack: [{ type: String }],
+    members: [{ name: String, email: String, role: String }],
+    ownerName: { type: String, default: "" },
+    ownerEmail: { type: String, default: "", lowercase: true },
     commits: [commitSchema],
     files: [fileSchema],
     userId: { type: Schema.Types.ObjectId, ref: "User", index: true },

@@ -420,6 +420,20 @@ export async function deleteIssue(id) {
 }
 
 // COURSES CRUD (CONNECTED TO MONGODB)
+// Logged-in web user (set by AuthForm), or null.
+function webUser() {
+  if (typeof window === "undefined") return null;
+  try {
+    return JSON.parse(localStorage.getItem("nexus_user") || "null");
+  } catch {
+    return null;
+  }
+}
+const mentorQuery = () => {
+  const u = webUser();
+  return u?.role === "mentor" && u.email ? `mentorEmail=${encodeURIComponent(u.email)}` : "";
+};
+
 export async function fetchCourses() {
   try {
     const controller = new AbortController();
@@ -492,7 +506,8 @@ export async function createCourse(input) {
     level: input.level || "Core",
     summary: input.summary || "Mastering advanced engineering architecture.",
     lessonsCount: 2,
-    mentor: input.mentor || "Elias Thorne",
+    mentor: input.mentor || webUser()?.name || "BuildVerse Staff",
+    mentorEmail: webUser()?.role === "mentor" ? webUser()?.email : undefined,
     videoUrl: defaultVideo,
     lessons: [
       {
@@ -675,7 +690,8 @@ export async function deleteUserApi(id) {
 
 export async function fetchMentorMentees() {
   try {
-    const res = await fetch(`${API_BASE}/mentorship/mentees`);
+    const q = mentorQuery();
+    const res = await fetch(`${API_BASE}/mentorship/mentees${q ? `?${q}` : ""}`);
     if (res.ok) {
       const json = await res.json();
       if (json.success && Array.isArray(json.data)) return json.data;
@@ -688,7 +704,8 @@ export async function fetchMentorMentees() {
 
 export async function fetchMentorReviews(userId) {
   try {
-    const params = userId ? `?userId=${encodeURIComponent(userId)}` : "";
+    const mq = mentorQuery();
+    const params = mq ? `?${mq}` : userId ? `?userId=${encodeURIComponent(userId)}` : "";
     const token =
       typeof window !== "undefined"
         ? localStorage.getItem("nexus_auth_token")
@@ -709,10 +726,13 @@ export async function fetchMentorReviews(userId) {
 
 export async function createMentorReview(payload) {
   try {
+    const me = webUser();
     const res = await fetch(`${API_BASE}/mentorship/reviews`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
+      body: JSON.stringify(
+        me?.role === "mentor" ? { ...payload, mentor: me.name, mentorEmail: me.email } : payload,
+      ),
     });
     if (res.ok) {
       const json = await res.json();

@@ -7,6 +7,8 @@ import CustomButton from "../../components/CustomButton";
 import CertificateModal from "../../components/CertificateModal";
 import GuideCard from "../../components/GuideCard";
 import { getCourses, fetchCourses, getReviews, fetchReviews } from "../../lib/workspaceData";
+import { fetchProjects, fetchUsersApi, getCurrentUserSession } from "../../lib/api";
+import { useFocusEffect } from "@react-navigation/native";
 import { darkColors, lightColors, theme, useThemeMode } from "../../theme";
 
 export default function StudentDashboardScreen({ navigation }) {
@@ -36,20 +38,51 @@ export default function StudentDashboardScreen({ navigation }) {
   const [inspectingReview, setInspectingReview] = useState(null);
   const [selectedFileIdx, setSelectedFileIdx] = useState(0);
 
-  useEffect(() => {
-    try {
-      if (typeof fetchCourses === "function") {
-        fetchCourses().then((c) => {
-          if (c && c.length) setCourses(c);
-        }).catch(() => {});
-      }
-      if (typeof fetchReviews === "function") {
-        fetchReviews().then((r) => {
-          if (r && r.length) setReviews(r);
-        }).catch(() => {});
-      }
-    } catch (_e) {}
-  }, []);
+  const me = getCurrentUserSession()?.user;
+  const [projects, setProjects] = useState([]);
+  const [mentor, setMentor] = useState(null);
+
+  useFocusEffect(
+    React.useCallback(() => {
+      let alive = true;
+      Promise.all([fetchCourses(), fetchReviews(), fetchProjects(), fetchUsersApi()])
+        .then(([c, r, p, users]) => {
+          if (!alive) return;
+          if (Array.isArray(c)) setCourses(c);
+          if (Array.isArray(r)) setReviews(r);
+          if (Array.isArray(p)) {
+            setProjects(p);
+            // Lead mentor = mentor of the student's first mentored project
+            const withMentor = p.find((x) => x.mentorEmail);
+            const u = withMentor && (users || []).find((x) => x.email === withMentor.mentorEmail);
+            setMentor(
+              withMentor
+                ? {
+                    name: withMentor.mentorName,
+                    email: withMentor.mentorEmail,
+                    avatar: u?.avatar,
+                    rating: u?.rating,
+                    projects: p.filter((x) => x.mentorEmail === withMentor.mentorEmail).length,
+                  }
+                : null
+            );
+          }
+        })
+        .catch(() => {});
+      return () => {
+        alive = false;
+      };
+    }, [])
+  );
+
+  const enrolledCount = courses.filter((c) => c.isEnrolled).length;
+  const certCount = courses.filter((c) => c.certificateEarned).length;
+  const reviewProject = (rev) =>
+    projects.find((p) => String(p.id) === String(rev?.projectId)) || projects.find((p) => p.name === rev?.project);
+  const reviewFiles = (rev) => {
+    const files = reviewProject(rev)?.files;
+    return files && files.length ? files : defaultSampleFiles;
+  };
 
   const defaultSampleFiles = [
     {
@@ -100,9 +133,9 @@ export default function StudentDashboardScreen({ navigation }) {
             <View style={styles.badgePill}>
               <Text style={styles.badgePillText}>STUDENT WORKSPACE</Text>
             </View>
-            <Text style={[styles.title, { color: "#F8FAFC" }]}>Welcome back, Alex Chen</Text>
+            <Text style={[styles.title, { color: "#F8FAFC" }]}>Welcome back, {me?.name || "Student"}</Text>
             <Text style={[styles.subtitle, { color: "#94A3B8" }]}>
-              Full Stack Systems Track • 24 / 30 Credits Earned
+              {enrolledCount} Course{enrolledCount === 1 ? "" : "s"} Enrolled • {certCount} Certificate{certCount === 1 ? "" : "s"} Earned
             </Text>
           </View>
           <Image
@@ -248,19 +281,21 @@ export default function StudentDashboardScreen({ navigation }) {
         <GlassCard elevated style={styles.mentorCard}>
           <View style={{ flexDirection: "row", alignItems: "center" }}>
             <Image
-              source={{ uri: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150" }}
+              source={{ uri: mentor?.avatar || "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150" }}
               style={styles.mentorImg}
             />
             <View style={{ flex: 1, marginLeft: 12 }}>
               <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-                <Text style={styles.mentorName}>Elias Thorne</Text>
+                <Text style={styles.mentorName}>{mentor?.name || "Not assigned yet"}</Text>
                 <View style={styles.officeHourBadge}>
                   <View style={styles.onlineDot} />
                   <Text style={styles.officeHourText}>OFFICE HOURS</Text>
                 </View>
               </View>
-              <Text style={styles.mentorTrack}>Principal Systems Architect</Text>
-              <Text style={styles.mentorSub}>12 Students • 4.9 Rating</Text>
+              <Text style={styles.mentorTrack}>{mentor ? "Lead Mentor" : "An admin will assign a mentor to your project"}</Text>
+              <Text style={styles.mentorSub}>
+                {mentor ? `${mentor.projects} of your projects • ${mentor.rating != null ? Number(mentor.rating).toFixed(1) : "–"} Rating` : ""}
+              </Text>
               <TouchableOpacity
                 style={styles.chatLinkRow}
                 onPress={() => navigation.navigate("ChatTab")}
@@ -280,35 +315,32 @@ export default function StudentDashboardScreen({ navigation }) {
           </TouchableOpacity>
         </View>
         <View style={styles.projectList}>
-          <GlassCard style={styles.projectCard} elevated>
-            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-              <View style={{ flexDirection: "row", alignItems: "center" }}>
-                <View style={styles.projectIconBox}>
-                  <Ionicons name="terminal" size={14} color="#CCFF00" />
-                </View>
-                <View style={{ marginLeft: 10 }}>
-                  <Text style={styles.projectName}>Project Phoenix</Text>
-                  <Text style={styles.projectSub}>Cloud Infrastructure V2</Text>
-                </View>
-              </View>
-              <Text style={styles.projectProgress}>85%</Text>
-            </View>
-          </GlassCard>
-
-          <GlassCard style={styles.projectCard} elevated>
-            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-              <View style={{ flexDirection: "row", alignItems: "center" }}>
-                <View style={styles.projectIconBox}>
-                  <Ionicons name="rocket" size={14} color="#CCFF00" />
-                </View>
-                <View style={{ marginLeft: 10 }}>
-                  <Text style={styles.projectName}>Aero Engine</Text>
-                  <Text style={styles.projectSub}>High Perf Logic API • 12 Tasks</Text>
-                </View>
-              </View>
-              <Text style={styles.projectProgress}>Active</Text>
-            </View>
-          </GlassCard>
+          {projects.length === 0 ? (
+            <GlassCard style={styles.projectCard} elevated>
+              <Text style={styles.projectSub}>No projects yet. Create a repository from the Projects tab.</Text>
+            </GlassCard>
+          ) : (
+            projects.slice(0, 3).map((p, idx) => (
+              <TouchableOpacity key={p.id} activeOpacity={0.85} onPress={() => navigation.navigate("ProjectsTab")}>
+                <GlassCard style={styles.projectCard} elevated>
+                  <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+                    <View style={{ flexDirection: "row", alignItems: "center", flex: 1 }}>
+                      <View style={styles.projectIconBox}>
+                        <Ionicons name={idx % 2 ? "rocket" : "terminal"} size={14} color="#CCFF00" />
+                      </View>
+                      <View style={{ marginLeft: 10, flex: 1 }}>
+                        <Text style={styles.projectName}>{p.name}</Text>
+                        <Text style={styles.projectSub} numberOfLines={1}>
+                          {(p.stack || []).join(" · ") || p.tag} • {p.commitsCount} commits
+                        </Text>
+                      </View>
+                    </View>
+                    <Text style={styles.projectProgress}>{p.progress}%</Text>
+                  </View>
+                </GlassCard>
+              </TouchableOpacity>
+            ))
+          )}
         </View>
 
         {/* MENTOR PR REVIEWS & CODE EVALUATIONS */}
@@ -340,7 +372,7 @@ export default function StudentDashboardScreen({ navigation }) {
                     <View style={{ flex: 1, paddingRight: 8 }}>
                       <Text style={styles.reviewPR}>{rev.PR}</Text>
                       <Text style={styles.reviewProject}>
-                        📁 {rev.project} • Evaluated by {rev.mentor || "Elena Rostova"}
+                        📁 {rev.project} • Evaluated by {rev.mentor || "your mentor"}
                       </Text>
                     </View>
                     <View style={[
@@ -448,7 +480,7 @@ export default function StudentDashboardScreen({ navigation }) {
 
             {/* FILE SELECTOR */}
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filesScroll}>
-              {defaultSampleFiles.map((f, idx) => {
+              {reviewFiles(inspectingReview).map((f, idx) => {
                 const isSelected = selectedFileIdx === idx;
                 return (
                   <TouchableOpacity
@@ -475,11 +507,11 @@ export default function StudentDashboardScreen({ navigation }) {
             {/* CODE VIEWER */}
             <View style={styles.codeContainer}>
               <View style={styles.codeHeader}>
-                <Text style={styles.codePath}>{defaultSampleFiles[selectedFileIdx]?.path}</Text>
+                <Text style={styles.codePath}>{reviewFiles(inspectingReview)[selectedFileIdx]?.path}</Text>
                 <Text style={styles.codeTag}>Read-Only</Text>
               </View>
               <ScrollView style={styles.codeScroll}>
-                {(defaultSampleFiles[selectedFileIdx]?.content || "").split("\n").map((line, lIdx) => (
+                {(reviewFiles(inspectingReview)[selectedFileIdx]?.content || "").split("\n").map((line, lIdx) => (
                   <View key={lIdx} style={styles.codeLineRow}>
                     <Text style={styles.lineNumber}>{lIdx + 1}</Text>
                     <Text style={[

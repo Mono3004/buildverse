@@ -42,9 +42,9 @@ export function AuthForm({ mode }) {
   // Login keeps the demo credentials prefilled; register starts empty.
   const [name, setName] = useState("");
   const [email, setEmail] = useState(
-    isRegister ? "" : "elias.thorne@buildverse.io",
+    isRegister ? "" : "admin@gmail.com",
   );
-  const [password, setPassword] = useState(isRegister ? "" : "admin123");
+  const [password, setPassword] = useState(isRegister ? "" : "123456");
   const [showPassword, setShowPassword] = useState(false);
   const [fieldErrors, setFieldErrors] = useState({});
   const [role, setRole] = useState("admin");
@@ -136,7 +136,7 @@ export function AuthForm({ mode }) {
       const userPayload = {
         id: `user_admin_${Date.now()}`,
         name: cleanName || "Elias Thorne (Admin)",
-        email: cleanEmail || "elias.thorne@buildverse.io",
+        email: cleanEmail || "admin@gmail.com",
         role: "admin",
         avatarUrl:
           "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=300",
@@ -203,8 +203,8 @@ export function AuthForm({ mode }) {
       setNotice("👑 Admin Console selected for Web administration.");
     }
     if (!isRegister) {
-      setEmail("elias.thorne@buildverse.io");
-      setPassword("admin123");
+      setEmail("admin@gmail.com");
+      setPassword("123456");
       setFieldErrors({});
     }
     setRole("admin");

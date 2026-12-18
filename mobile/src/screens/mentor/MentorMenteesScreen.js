@@ -73,7 +73,6 @@ export default function MentorMenteesScreen({ navigation }) {
       rating: reviewRating,
       query: reviewQuery.trim(),
       comment: reviewComment.trim(),
-      mentor: "Elena Rostova (Lead Mentor)",
     });
 
     setIsSubmittingReview(false);
@@ -425,7 +424,9 @@ export default function MentorMenteesScreen({ navigation }) {
                 ? inspectingMentee.project.members
                 : [
                     { name: inspectingMentee?.name, role: "Lead Developer", email: inspectingMentee?.email },
-                    { name: "Elena Rostova", role: "Mentor Advisor", email: "elena@buildverse.io" },
+                    ...(inspectingMentee?.project?.mentorName
+                      ? [{ name: inspectingMentee.project.mentorName, role: "Mentor Advisor", email: "" }]
+                      : []),
                   ]
               ).map((m, idx) => (
                 <View key={idx} style={[styles.memberCard, { backgroundColor: "#0E1015", borderColor: "#1E2638" }]}>

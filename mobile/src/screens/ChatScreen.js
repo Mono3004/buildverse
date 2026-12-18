@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from "react";
-import { Image, Modal, ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
+import React, { useState, useCallback, useRef } from "react";
+import { Alert, Image, Modal, ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
+import { useFocusEffect } from "@react-navigation/native";
 import { Text, TextInput } from "../components/AppText";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
@@ -7,7 +8,72 @@ import GlassCard from "../components/GlassCard";
 import CustomButton from "../components/CustomButton";
 import { fetchUsersApi, getCurrentUserSession } from "../lib/api";
 import { fetchMentees } from "../lib/workspaceData";
+import {
+  createSquadApi,
+  deleteSquadApi,
+  dmChannelKey,
+  fetchChatMessagesApi,
+  fetchSquadsApi,
+  getSessionIdentity,
+  joinSquadApi,
+  leaveSquadApi,
+  sendChatMessageApi,
+  updateSquadApi,
+} from "../lib/profileApi";
 import { darkColors, lightColors, theme, useThemeMode } from "../theme";
+
+const POLL_INTERVAL_MS = 4000;
+const GROUP_AVATAR = "https://images.unsplash.com/photo-1522071820081-009f0129c71c?w=120";
+
+// Default room every member can use; its messages live in the "general" chat channel
+const GENERAL_SQUAD = {
+  id: "general_squad",
+  name: "General Workspace Squad",
+  members: "Workspace Room",
+  icon: "terminal-outline",
+  desc: "Default collaborative engineering squad room for all students and mentors.",
+  joined: true,
+  channel: "general",
+};
+
+function formatMsgTime(dateLike) {
+  const d = dateLike ? new Date(dateLike) : null;
+  if (!d || Number.isNaN(d.getTime())) return "Just now";
+  const now = new Date();
+  const hh = String(d.getHours()).padStart(2, "0");
+  const mm = String(d.getMinutes()).padStart(2, "0");
+  if (d.toDateString() === now.toDateString()) return `${hh}:${mm}`;
+  return `${d.getDate()}/${d.getMonth() + 1} ${hh}:${mm}`;
+}
+
+// Convert a MongoDB chat message into the bubble shape used by the room modal
+function mapServerMessage(m, me) {
+  const senderEmail = (m.userEmail || "").toLowerCase();
+  const isMe = senderEmail ? senderEmail === me.email : !!me.email && m.sender === me.name;
+  return {
+    id: String(m._id || m.id),
+    sender: m.sender,
+    text: m.text,
+    time: formatMsgTime(m.createdAt),
+    createdAt: m.createdAt,
+    isMe,
+  };
+}
+
+function groupToChat(g) {
+  return {
+    id: g.id,
+    name: g.name,
+    time: "",
+    text: g.desc || `Welcome to #${g.name} squad chat!`,
+    online: true,
+    selected: false,
+    avatar: GROUP_AVATAR,
+    isGroup: true,
+    channel: g.channel,
+    backendId: g.backendId,
+  };
+}
 
 export default function ChatScreen({ route, navigation }) {
   const themeMode = typeof useThemeMode === "function" ? useThemeMode() : null;
@@ -17,16 +83,7 @@ export default function ChatScreen({ route, navigation }) {
   const [activeTab, setActiveTab] = useState("chats");
   const [registeredUsers, setRegisteredUsers] = useState([]);
   const [directMessages, setDirectMessages] = useState([]);
-  const [groups, setGroups] = useState([
-    {
-      id: "general_squad",
-      name: "General Workspace Squad",
-      members: "Workspace Room",
-      icon: "terminal-outline",
-      desc: "Default collaborative engineering squad room for all students and mentors.",
-      joined: true,
-    },
-  ]);
+  const [groups, setGroups] = useState([GENERAL_SQUAD]);
 
   // ACTIVE CHAT SCREEN MODAL STATE
   const [activeChatRoom, setActiveChatRoom] = useState(null);
@@ -41,76 +98,162 @@ export default function ChatScreen({ route, navigation }) {
   const [showGroupSettingsModal, setShowGroupSettingsModal] = useState(false);
   const [editGroupName, setEditGroupName] = useState("");
 
-  // FETCH REAL USERS & MENTEES FROM MONGODB
-  useEffect(() => {
-    let isMounted = true;
+  // Local-only renames (the groups API has no update endpoint) and the latest loaded data
+  const renamesRef = useRef({});
+  const userDmsRef = useRef([]);
+  const groupsRef = useRef([GENERAL_SQUAD]);
+  const lastMsgAtRef = useRef(null);
 
-    async function loadRealUsers() {
-      try {
-        const [usersData, menteesData] = await Promise.all([
-          fetchUsersApi(),
-          fetchMentees(),
-        ]);
-
-        if (!isMounted) return;
-
-        const combinedUsers = [];
-        // Seed with your own email so you never appear in your own contact list.
-        const myEmail = getCurrentUserSession()?.user?.email?.toLowerCase();
-        const seenEmails = new Set(myEmail ? [myEmail] : []);
-
-        if (Array.isArray(usersData)) {
-          usersData.forEach((u) => {
-            if (u.email && !seenEmails.has(u.email)) {
-              seenEmails.add(u.email);
-              combinedUsers.push(u);
-            }
-          });
-        }
-
-        if (Array.isArray(menteesData)) {
-          menteesData.forEach((m) => {
-            if (m.email && !seenEmails.has(m.email)) {
-              seenEmails.add(m.email);
-              combinedUsers.push({
-                id: m.id,
-                name: m.name,
-                email: m.email,
-                role: "student",
-                avatar: m.avatar || "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150",
-              });
-            }
-          });
-        }
-
-        setRegisteredUsers(combinedUsers);
-
-        // Map into direct messages
-        const dms = combinedUsers.map((u, idx) => ({
-          id: u.id || `u_${idx}`,
-          name: u.name,
-          email: u.email,
-          time: "",
-          text: u.role === "mentor" ? "Mentor · Ask for help or a code review" : "Student · Tap to start a chat",
-          online: true,
-          avatar: u.avatar || `https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150`,
-          isGroup: false,
-          role: u.role || "member",
-        }));
-
-        setDirectMessages(dms);
-      } catch (_e) {}
-    }
-
-    loadRealUsers();
-
-    return () => {
-      isMounted = false;
-    };
+  // Rebuild the conversation list: joined squads first, then real users
+  const rebuildConversations = useCallback(() => {
+    const joinedGroupChats = groupsRef.current.filter((g) => g.joined).map(groupToChat);
+    setDirectMessages([...joinedGroupChats, ...userDmsRef.current]);
   }, []);
 
-  const handleOpenChat = (dm) => {
+  const applyGroups = useCallback(
+    (nextGroups) => {
+      groupsRef.current = nextGroups;
+      setGroups(nextGroups);
+      rebuildConversations();
+    },
+    [rebuildConversations]
+  );
+
+  // FETCH REAL USERS, MENTEES & SQUADS FROM MONGODB
+  const loadConversations = useCallback(async () => {
+    try {
+      const [usersData, menteesData, squadsData] = await Promise.all([
+        fetchUsersApi(),
+        fetchMentees(),
+        fetchSquadsApi(),
+      ]);
+
+      const combinedUsers = [];
+      // Seed with your own email so you never appear in your own contact list.
+      const myEmail = getCurrentUserSession()?.user?.email?.toLowerCase();
+      const seenEmails = new Set(myEmail ? [myEmail] : []);
+
+      if (Array.isArray(usersData)) {
+        usersData.forEach((u) => {
+          const email = u.email?.toLowerCase();
+          if (email && !seenEmails.has(email)) {
+            seenEmails.add(email);
+            combinedUsers.push(u);
+          }
+        });
+      }
+
+      if (Array.isArray(menteesData)) {
+        menteesData.forEach((m) => {
+          const email = m.email?.toLowerCase();
+          if (email && !seenEmails.has(email)) {
+            seenEmails.add(email);
+            combinedUsers.push({
+              id: m.id,
+              name: m.name,
+              email: m.email,
+              role: "student",
+              avatar: m.avatar || "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150",
+            });
+          }
+        });
+      }
+
+      setRegisteredUsers(combinedUsers);
+
+      // Map into direct messages (each pair of users shares one deterministic channel)
+      userDmsRef.current = combinedUsers.map((u, idx) => ({
+        id: u.id || `u_${idx}`,
+        name: u.name,
+        email: u.email,
+        time: "",
+        text: u.role === "mentor" ? "Mentor · Ask for help or a code review" : "Student · Tap to start a chat",
+        online: true,
+        avatar: u.avatar || `https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150`,
+        isGroup: false,
+        role: u.role || "member",
+        channel: dmChannelKey(myEmail || "guest", u.email),
+      }));
+
+      if (Array.isArray(squadsData)) {
+        const apiGroups = squadsData.map((g) => {
+          const id = String(g.id || g._id);
+          return {
+            id,
+            backendId: id,
+            name: renamesRef.current[id] || g.name,
+            members: `${g.memberCount || 1} Members`,
+            icon: "people-outline",
+            desc: g.description || g.topic || "Collaborative engineering squad.",
+            joined: !!g.isMember,
+            channel: `squad:${g.slug || id}`,
+          };
+        });
+        const general = groupsRef.current.find((g) => g.id === GENERAL_SQUAD.id) || GENERAL_SQUAD;
+        groupsRef.current = [general, ...apiGroups];
+        setGroups(groupsRef.current);
+      }
+
+      rebuildConversations();
+    } catch (_e) {}
+  }, [rebuildConversations]);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadConversations();
+    }, [loadConversations])
+  );
+
+  // LOAD + POLL MESSAGES FOR THE OPEN ROOM WHILE THE SCREEN IS FOCUSED
+  const activeChannel = activeChatRoom?.channel || null;
+
+  const mergeServerMessages = useCallback((serverMsgs, replace) => {
+    const me = getSessionIdentity();
+    const mapped = serverMsgs.map((m) => mapServerMessage(m, me));
+    if (mapped.length > 0) lastMsgAtRef.current = mapped[mapped.length - 1].createdAt;
+    setRoomMessages((prev) => {
+      if (replace) return mapped;
+      const known = new Set(prev.map((p) => p.id));
+      const fresh = mapped.filter((m) => !known.has(m.id));
+      return fresh.length ? [...prev, ...fresh] : prev;
+    });
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!activeChannel) return undefined;
+      let active = true;
+
+      const poll = async () => {
+        const since = lastMsgAtRef.current;
+        if (!since) return;
+        const msgs = await fetchChatMessagesApi(activeChannel, since);
+        if (active && msgs && msgs.length) mergeServerMessages(msgs, false);
+      };
+      const timer = setInterval(poll, POLL_INTERVAL_MS);
+
+      return () => {
+        active = false;
+        clearInterval(timer);
+      };
+    }, [activeChannel, mergeServerMessages])
+  );
+
+  const handleOpenChat = async (dm) => {
     setActiveChatRoom(dm);
+    setRoomMessages([]);
+    lastMsgAtRef.current = null;
+
+    const msgs = dm.channel ? await fetchChatMessagesApi(dm.channel) : null;
+    if (msgs) {
+      // Real data (even an empty room) takes priority
+      // Poll from the newest message (or from the start for an empty room) using server timestamps
+      lastMsgAtRef.current = "1970-01-01T00:00:00.000Z";
+      mergeServerMessages(msgs, true);
+      return;
+    }
+
+    // Offline fallback
     setRoomMessages([
       {
         id: "msg_init_1",
@@ -131,11 +274,13 @@ export default function ChatScreen({ route, navigation }) {
     ]);
   };
 
-  const handleSendChatMessage = () => {
-    if (!chatInputText.trim()) return;
+  const handleSendChatMessage = async () => {
+    if (!chatInputText.trim() || !activeChatRoom) return;
     const sentText = chatInputText.trim();
+    const room = activeChatRoom;
+    const tempId = `m_${Date.now()}`;
     const newMsg = {
-      id: `m_${Date.now()}`,
+      id: tempId,
       sender: "You",
       text: sentText,
       time: "Just now",
@@ -145,12 +290,23 @@ export default function ChatScreen({ route, navigation }) {
     setRoomMessages((prev) => [...prev, newMsg]);
     setChatInputText("");
 
-    // Simulate realistic recipient response for interactive testing
-    if (activeChatRoom && !activeChatRoom.isGroup) {
+    const saved = room.channel ? await sendChatMessageApi(room.channel, sentText) : null;
+    if (saved) {
+      const mapped = mapServerMessage(saved, getSessionIdentity());
+      mapped.isMe = true;
+      setRoomMessages((prev) => {
+        const withoutDupe = prev.filter((p) => p.id !== mapped.id);
+        return withoutDupe.map((p) => (p.id === tempId ? mapped : p));
+      });
+      return;
+    }
+
+    // Offline fallback: simulated recipient response for interactive testing
+    if (!room.isGroup) {
       setTimeout(() => {
         const replyMsg = {
           id: `reply_${Date.now()}`,
-          sender: activeChatRoom.name,
+          sender: room.name,
           text: `Got your message: "${sentText.slice(0, 30)}${sentText.length > 30 ? "..." : ""}". Reviewing the commit now!`,
           time: "Just now",
           isMe: false,
@@ -160,38 +316,69 @@ export default function ChatScreen({ route, navigation }) {
     }
   };
 
-  // CREATE NEW GROUP
-  const handleCreateGroupSubmit = () => {
+  // CREATE NEW GROUP (POST /groups, then add the selected members)
+  const handleCreateGroupSubmit = async () => {
     if (!newGroupName.trim()) return;
 
     const chosenMembers = registeredUsers.filter((u) =>
       selectedGroupMembers.includes(u.id)
     );
+    const name = newGroupName.trim();
+    const desc = newGroupDesc.trim() || "Collaborative engineering squad created by workspace team.";
 
-    const groupChatId = `group_${Date.now()}`;
-    const newGroupObj = {
-      id: groupChatId,
-      name: newGroupName.trim(),
-      time: "NOW",
-      text: `Squad created with ${chosenMembers.length + 1} workspace members`,
-      online: true,
-      selected: false,
-      avatar: "https://images.unsplash.com/photo-1522071820081-009f0129c71c?w=120",
-      isGroup: true,
-      members: chosenMembers,
-    };
+    const res = await createSquadApi({ name, description: desc });
+    if (res && res.success === false) {
+      Alert.alert("Could not create squad", res.message || "Please try a different name.");
+      return;
+    }
 
-    setDirectMessages((prev) => [newGroupObj, ...prev]);
-
-    const newHubGroup = {
-      id: groupChatId,
-      name: newGroupName.trim(),
-      members: `${chosenMembers.length + 1} Members`,
-      icon: "people-outline",
-      desc: newGroupDesc.trim() || "Collaborative engineering squad created by workspace team.",
-      joined: true,
-    };
-    setGroups((prev) => [newHubGroup, ...prev]);
+    let newGroupObj;
+    if (res && res.data) {
+      const id = String(res.data._id || res.data.id);
+      await Promise.all(
+        chosenMembers.filter((m) => m.email).map((m) => joinSquadApi(id, m.email, m.name))
+      );
+      const hubGroup = {
+        id,
+        backendId: id,
+        name,
+        members: `${chosenMembers.length + 1} Members`,
+        icon: "people-outline",
+        desc,
+        joined: true,
+        channel: `squad:${res.data.slug || id}`,
+      };
+      applyGroups([
+        groupsRef.current[0],
+        hubGroup,
+        ...groupsRef.current.slice(1).filter((g) => g.id !== id),
+      ]);
+      newGroupObj = {
+        ...groupToChat(hubGroup),
+        time: "NOW",
+        text: `Squad created with ${chosenMembers.length + 1} workspace members`,
+        members: chosenMembers,
+      };
+    } else {
+      // Offline fallback: local-only squad
+      const groupChatId = `group_${Date.now()}`;
+      const hubGroup = {
+        id: groupChatId,
+        name,
+        members: `${chosenMembers.length + 1} Members`,
+        icon: "people-outline",
+        desc,
+        joined: true,
+        channel: null,
+      };
+      applyGroups([hubGroup, ...groupsRef.current]);
+      newGroupObj = {
+        ...groupToChat(hubGroup),
+        time: "NOW",
+        text: `Squad created with ${chosenMembers.length + 1} workspace members`,
+        members: chosenMembers,
+      };
+    }
 
     setNewGroupName("");
     setNewGroupDesc("");
@@ -201,28 +388,44 @@ export default function ChatScreen({ route, navigation }) {
     handleOpenChat(newGroupObj);
   };
 
-  // UPDATE GROUP NAME
-  const handleUpdateGroupSubmit = () => {
+  // UPDATE GROUP NAME (PUT /groups/:id for the creator; otherwise kept on this device)
+  const handleUpdateGroupSubmit = async () => {
     if (!editGroupName.trim() || !activeChatRoom) return;
     const updatedName = editGroupName.trim();
-    setDirectMessages((prev) =>
-      prev.map((dm) => (dm.id === activeChatRoom.id ? { ...dm, name: updatedName } : dm))
-    );
-    setGroups((prev) =>
-      prev.map((g) => (g.id === activeChatRoom.id ? { ...g, name: updatedName } : g))
+    const res = activeChatRoom.backendId
+      ? await updateSquadApi(activeChatRoom.backendId, { name: updatedName })
+      : null;
+    if (res && res.success) {
+      delete renamesRef.current[activeChatRoom.id];
+    } else {
+      renamesRef.current[activeChatRoom.id] = updatedName;
+    }
+    applyGroups(
+      groupsRef.current.map((g) => (g.id === activeChatRoom.id ? { ...g, name: updatedName } : g))
     );
     setActiveChatRoom((prev) => ({ ...prev, name: updatedName }));
     setShowGroupSettingsModal(false);
   };
 
-  // DELETE GROUP CHAT
-  const handleDeleteGroupChat = () => {
+  // DELETE GROUP CHAT (DELETE /groups/:id for the creator; otherwise leave the squad)
+  const handleDeleteGroupChat = async () => {
     if (!activeChatRoom) return;
-    const targetId = activeChatRoom.id;
-    setDirectMessages((prev) => prev.filter((dm) => dm.id !== targetId));
-    setGroups((prev) => prev.filter((g) => g.id !== targetId));
+    const target = activeChatRoom;
     setShowGroupSettingsModal(false);
     setActiveChatRoom(null);
+
+    if (target.backendId) {
+      const del = await deleteSquadApi(target.backendId);
+      if (del && del.success) {
+        applyGroups(groupsRef.current.filter((g) => g.id !== target.id));
+      } else {
+        await leaveSquadApi(target.backendId);
+        applyGroups(groupsRef.current.map((g) => (g.id === target.id ? { ...g, joined: false } : g)));
+      }
+      loadConversations();
+    } else {
+      applyGroups(groupsRef.current.filter((g) => g.id !== target.id));
+    }
   };
 
   const toggleGroupMemberSelection = (id) => {
@@ -231,30 +434,27 @@ export default function ChatScreen({ route, navigation }) {
     );
   };
 
-  const handleJoinGroup = (group) => {
+  const handleJoinGroup = async (group) => {
     const nextJoined = !group.joined;
-    setGroups((prev) =>
-      prev.map((g) => (g.id === group.id ? { ...g, joined: nextJoined } : g))
-    );
+    applyGroups(groupsRef.current.map((g) => (g.id === group.id ? { ...g, joined: nextJoined } : g)));
+
+    if (group.backendId) {
+      const res = nextJoined ? await joinSquadApi(group.backendId) : await leaveSquadApi(group.backendId);
+      if (res && res.success === false) {
+        applyGroups(groupsRef.current.map((g) => (g.id === group.id ? { ...g, joined: !nextJoined } : g)));
+        Alert.alert("Squad", res.message || "Could not update membership.");
+        return;
+      }
+      loadConversations();
+    }
 
     if (nextJoined) {
-      const newGroupChat = {
-        id: group.id,
-        name: group.name,
+      setActiveTab("chats");
+      handleOpenChat({
+        ...groupToChat({ ...group, joined: true }),
         time: "NOW",
         text: `Welcome to #${group.name} squad chat!`,
-        online: true,
-        selected: false,
-        avatar: "https://images.unsplash.com/photo-1522071820081-009f0129c71c?w=120",
-        isGroup: true,
-      };
-
-      setDirectMessages((prev) => {
-        if (prev.some((d) => d.id === group.id)) return prev;
-        return [newGroupChat, ...prev];
       });
-      setActiveTab("chats");
-      handleOpenChat(newGroupChat);
     }
   };
 

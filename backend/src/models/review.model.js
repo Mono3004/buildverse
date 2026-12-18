@@ -25,6 +25,9 @@ const reviewSchema = new Schema(
     comments: [reviewCommentSchema],
     mentor: { type: String, default: "Elena Rostova" },
     mentorId: { type: Schema.Types.ObjectId, ref: "User" },
+    mentorEmail: { type: String, default: "", lowercase: true, index: true },
+    studentEmail: { type: String, default: "", lowercase: true, index: true },
+    prUrl: { type: String, default: "" },
   },
   { timestamps: true }
 );

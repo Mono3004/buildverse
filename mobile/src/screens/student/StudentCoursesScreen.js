@@ -5,6 +5,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import GlassCard from "../../components/GlassCard";
 import CertificateModal from "../../components/CertificateModal";
+import { getCurrentUserSession } from "../../lib/api";
 import { fetchCourses, getCourses, toggleCourseEnrollment, toggleLessonCompleted } from "../../lib/workspaceData";
 import { darkColors, lightColors, theme, useThemeMode } from "../../theme";
 
@@ -313,7 +314,7 @@ export default function StudentCoursesScreen({ navigation }) {
       <CertificateModal
         visible={!!certificateCourse}
         course={certificateCourse}
-        studentName="Alex Chen"
+        studentName={getCurrentUserSession()?.user?.name || "Student"}
         onClose={() => setCertificateCourse(null)}
       />
     </View>

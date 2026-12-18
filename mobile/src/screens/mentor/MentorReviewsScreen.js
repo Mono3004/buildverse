@@ -402,7 +402,7 @@ export default function MentorReviewsScreen({ navigation }) {
               <ScrollView contentContainerStyle={styles.membersList} showsVerticalScrollIndicator={false}>
                 {[
                   { name: inspectingReview.student, role: "Lead Student Contributor (Owner)", commits: 14 },
-                  { name: "Elena Rostova", role: "Supervising Lead Mentor (Reviewer)", commits: 2 },
+                  { name: inspectingReview.mentor || "Mentor", role: "Supervising Lead Mentor (Reviewer)", commits: 0 },
                 ].map((mem, mIdx) => (
                   <View key={mIdx} style={styles.memberCard}>
                     <View style={styles.memberAvatar}>

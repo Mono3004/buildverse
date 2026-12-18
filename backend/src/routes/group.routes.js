@@ -7,6 +7,8 @@ const {
   getUserMemberships,
   joinGroupByKey,
   leaveGroupByKey,
+  updateGroup,
+  deleteGroup,
 } = require("../controllers/group.controller");
 
 router.get("/", getGroups);
@@ -18,5 +20,8 @@ router.post("/:id/leave", leaveGroup);
 router.post("/join", joinGroupByKey);
 router.post("/leave", leaveGroupByKey);
 router.post("/", createGroup);
+// Creator-only edit / delete
+router.put("/:id", updateGroup);
+router.delete("/:id", deleteGroup);
 
 module.exports = router;

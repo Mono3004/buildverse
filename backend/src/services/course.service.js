@@ -36,3 +36,4 @@ exports.delete = async (idOrSlug) => {
   await cache.del(CACHE_KEY);
   return deleted;
 };
+exports.invalidate = () => cache.del(CACHE_KEY);

@@ -1,13 +1,24 @@
-import React, { useState } from "react";
-import { Alert, Linking, Modal, ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
+import React, { useCallback, useRef, useState } from "react";
+import { ActivityIndicator, Alert, Linking, Modal, RefreshControl, ScrollView, Share, StyleSheet, TouchableOpacity, View } from "react-native";
+import { useFocusEffect } from "@react-navigation/native";
 import { Text, TextInput } from "../../components/AppText";
 import { Ionicons } from "@expo/vector-icons";
 import GlassCard from "../../components/GlassCard";
 import CustomButton from "../../components/CustomButton";
 import { darkColors, lightColors, theme, useThemeMode } from "../../theme";
+import {
+  addCommentApi,
+  createPostApi,
+  deletePostApi,
+  fetchPostsApi,
+  getSocialIdentity,
+  toggleLikeApi,
+  updatePostApi,
+} from "../../lib/socialApi";
 
 const TAGS = ["All", "Showcase", "Feedback", "Question", "Resource"];
 
+// Offline fallback only: shown when the backend cannot be reached.
 const INITIAL_POSTS = [
   {
     id: "p1",
@@ -68,17 +79,72 @@ export default function StudentCommunityScreen({ navigation }) {
   const isDarkMode = themeMode?.isDarkMode ?? true;
   const colors = themeMode?.themeColors || (isDarkMode ? darkColors : lightColors);
 
-  const [posts, setPosts] = useState(INITIAL_POSTS);
+  const [posts, setPosts] = useState([]);
   const [selectedTag, setSelectedTag] = useState("All");
+  const [offline, setOffline] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
 
-  // CREATE POST MODAL STATE
+  // CREATE / EDIT POST MODAL STATE
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [editingId, setEditingId] = useState(null);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [postTag, setPostTag] = useState("Showcase");
   const [link, setLink] = useState("");
+  const [publishing, setPublishing] = useState(false);
 
-  const handleToggleLike = (postId) => {
+  // COMMENTS MODAL STATE
+  const [commentPostId, setCommentPostId] = useState(null);
+  const [commentText, setCommentText] = useState("");
+  const [commenting, setCommenting] = useState(false);
+
+  const mounted = useRef(true);
+  const me = getSocialIdentity();
+  const myInitials =
+    (me.name || "Me")
+      .split(" ")
+      .filter(Boolean)
+      .map((w) => w[0])
+      .join("")
+      .slice(0, 2)
+      .toUpperCase() || "ME";
+
+  const loadPosts = useCallback(async () => {
+    const data = await fetchPostsApi();
+    if (!mounted.current) return;
+    if (data) {
+      // Real API data always wins, even an empty feed.
+      setPosts(data);
+      setOffline(false);
+    } else {
+      setOffline(true);
+      setPosts((prev) => (prev.length ? prev : INITIAL_POSTS));
+    }
+    setLoading(false);
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      mounted.current = true;
+      loadPosts();
+      return () => {
+        mounted.current = false;
+      };
+    }, [loadPosts])
+  );
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await loadPosts();
+    setRefreshing(false);
+  };
+
+  const handleToggleLike = async (postId) => {
+    const before = posts.find((p) => p.id === postId);
+    if (!before) return;
+
+    // Optimistic update
     setPosts((prev) =>
       prev.map((p) => {
         if (p.id === postId) {
@@ -86,40 +152,98 @@ export default function StudentCommunityScreen({ navigation }) {
           return {
             ...p,
             likedByMe: nextLiked,
-            likes: nextLiked ? p.likes + 1 : p.likes - 1,
+            likes: Math.max(0, nextLiked ? p.likes + 1 : p.likes - 1),
           };
         }
         return p;
       })
     );
+    if (offline) return;
+
+    const res = await toggleLikeApi(postId);
+    if (!res.ok) {
+      setPosts((prev) => prev.map((p) => (p.id === postId ? before : p)));
+      Alert.alert("Could not update boost", res.message);
+      return;
+    }
+    setPosts((prev) =>
+      prev.map((p) => (p.id === postId ? { ...p, likedByMe: res.liked, likes: res.likes ?? p.likes } : p))
+    );
   };
 
-  const handleCreatePost = () => {
+  const resetForm = () => {
+    setTitle("");
+    setBody("");
+    setLink("");
+    setPostTag("Showcase");
+    setEditingId(null);
+  };
+
+  const openCreateModal = () => {
+    resetForm();
+    setShowCreateModal(true);
+  };
+
+  const openEditModal = (post) => {
+    setEditingId(post.id);
+    setTitle(post.title);
+    setBody(post.body || "");
+    setLink(post.link || "");
+    setPostTag(post.tag || "Showcase");
+    setShowCreateModal(true);
+  };
+
+  const handleCreatePost = async () => {
     if (!title.trim()) {
       Alert.alert("Missing Title", "Please provide a title for your post.");
       return;
     }
 
-    const newPost = {
-      id: `p_${Date.now()}`,
-      author_name: "Alex Chen",
-      author_color: "#CCFF00",
-      tag: postTag,
-      title: title.trim(),
-      body: body.trim(),
-      link: link.trim(),
-      created_at: "Just now",
-      likes: 1,
-      likedByMe: true,
-      author_id: "u_alex",
-    };
+    const payload = { title: title.trim(), content: body.trim(), tag: postTag, link: link.trim() };
 
-    setPosts([newPost, ...posts]);
-    setTitle("");
-    setBody("");
-    setLink("");
-    setPostTag("Showcase");
+    if (offline) {
+      if (editingId) {
+        setPosts((prev) => prev.map((p) => (p.id === editingId ? { ...p, ...payload, body: payload.content } : p)));
+      } else {
+        setPosts((prev) => [
+          {
+            id: `p_${Date.now()}`,
+            author_name: me.name,
+            author_color: "#CCFF00",
+            ...payload,
+            body: payload.content,
+            created_at: "Just now",
+            likes: 0,
+            likedByMe: false,
+            author_id: me.userId,
+            isMine: true,
+            comments: [],
+          },
+          ...prev,
+        ]);
+      }
+      resetForm();
+      setShowCreateModal(false);
+      return;
+    }
+
+    setPublishing(true);
+    const res = editingId ? await updatePostApi(editingId, payload) : await createPostApi(payload);
+    setPublishing(false);
+
+    if (!res.ok) {
+      Alert.alert(editingId ? "Could not update post" : "Could not publish post", res.message);
+      return;
+    }
+
+    if (editingId) {
+      setPosts((prev) => prev.map((p) => (p.id === editingId ? { ...p, ...payload, body: payload.content } : p)));
+    } else if (res.data) {
+      setPosts((prev) => [res.data, ...prev.filter((p) => p.id !== res.data.id)]);
+    }
+    resetForm();
     setShowCreateModal(false);
+    loadPosts();
   };
 
   const handleDeletePost = (postId) => {
@@ -128,10 +252,47 @@ export default function StudentCommunityScreen({ navigation }) {
       {
         text: "Delete",
         style: "destructive",
-        onPress: () => setPosts(posts.filter((p) => p.id !== postId)),
+        onPress: async () => {
+          const before = posts;
+          setPosts((prev) => prev.filter((p) => p.id !== postId));
+          if (offline) return;
+          const res = await deletePostApi(postId);
+          if (!res.ok) {
+            setPosts(before);
+            Alert.alert("Could not delete post", res.message);
+            return;
+          }
+          loadPosts();
+        },
       },
     ]);
   };
+
+  const handleAddComment = async () => {
+    const text = commentText.trim();
+    if (!text || !commentPostId) return;
+    if (offline) {
+      Alert.alert("Offline", "Connect to the BuildVerse server to comment.");
+      return;
+    }
+    setCommenting(true);
+    const res = await addCommentApi(commentPostId, text);
+    setCommenting(false);
+    if (!res.ok) {
+      Alert.alert("Could not add comment", res.message);
+      return;
+    }
+    setPosts((prev) => prev.map((p) => (p.id === commentPostId ? { ...p, comments: res.comments } : p)));
+    setCommentText("");
+  };
+
+  const handleShare = (post) => {
+    Share.share({
+      message: post.link ? `${post.title}\n${post.link}` : post.title,
+    }).catch(() => {});
+  };
+
+  const commentPost = posts.find((p) => p.id === commentPostId);
 
   const handleOpenLink = (url) => {
     if (url) {
@@ -147,7 +308,11 @@ export default function StudentCommunityScreen({ navigation }) {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#CCFF00" colors={["#CCFF00"]} />}
+      >
         {/* EYEBROW & TITLE HEADER */}
         <View style={styles.header}>
           <View style={[styles.eyebrowPill, { backgroundColor: "rgba(204, 255, 0, 0.12)", borderColor: "rgba(204, 255, 0, 0.3)" }]}>
@@ -163,11 +328,11 @@ export default function StudentCommunityScreen({ navigation }) {
         <TouchableOpacity
           activeOpacity={0.85}
           style={[styles.createPostBar, { backgroundColor: colors.card, borderColor: colors.border }]}
-          onPress={() => setShowCreateModal(true)}
+          onPress={openCreateModal}
         >
           <View style={styles.createPostLeft}>
             <View style={[styles.userInitialsDot, { backgroundColor: "#CCFF00" }]}>
-              <Text style={{ fontSize: 11, fontWeight: "900", color: "#000" }}>AC</Text>
+              <Text style={{ fontSize: 11, fontWeight: "900", color: "#000" }}>{myInitials}</Text>
             </View>
             <Text style={[styles.createPlaceholder, { color: colors.muted }]}>
               Share something with the community…
@@ -218,8 +383,12 @@ export default function StudentCommunityScreen({ navigation }) {
 
         {/* POSTS LIST */}
         <View style={styles.postsList}>
+          {loading && posts.length === 0 ? (
+            <ActivityIndicator color="#CCFF00" style={{ marginVertical: 24 }} />
+          ) : null}
           {visiblePosts.map((post) => {
-            const isMine = post.author_id === "u_alex";
+            const isMine = Boolean(post.isMine);
+            const commentCount = (post.comments || []).length;
             return (
               <GlassCard key={post.id} elevated style={styles.postCard}>
                 {/* AUTHOR ROW */}
@@ -246,12 +415,20 @@ export default function StudentCommunityScreen({ navigation }) {
                   </View>
 
                   {isMine && (
-                    <TouchableOpacity
-                      onPress={() => handleDeletePost(post.id)}
-                      style={styles.deleteBtn}
-                    >
-                      <Ionicons name="trash-outline" size={15} color={colors.danger} />
-                    </TouchableOpacity>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                      <TouchableOpacity
+                        onPress={() => openEditModal(post)}
+                        style={styles.deleteBtn}
+                      >
+                        <Ionicons name="create-outline" size={15} color={colors.muted} />
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        onPress={() => handleDeletePost(post.id)}
+                        style={styles.deleteBtn}
+                      >
+                        <Ionicons name="trash-outline" size={15} color={colors.danger} />
+                      </TouchableOpacity>
+                    </View>
                   )}
                 </View>
 
@@ -302,18 +479,32 @@ export default function StudentCommunityScreen({ navigation }) {
                     </Text>
                   </TouchableOpacity>
 
-                  <TouchableOpacity
-                    style={[styles.shareBtn, { backgroundColor: colors.elevated }]}
-                    onPress={() => Alert.alert("Post Shared", "Link copied to clipboard.")}
-                  >
-                    <Ionicons name="share-social-outline" size={15} color={colors.muted} />
-                  </TouchableOpacity>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                    <TouchableOpacity
+                      activeOpacity={0.8}
+                      style={[styles.boostBtn, { backgroundColor: colors.elevated, borderColor: colors.border }]}
+                      onPress={() => {
+                        setCommentText("");
+                        setCommentPostId(post.id);
+                      }}
+                    >
+                      <Ionicons name="chatbubble-outline" size={13} color={colors.muted} />
+                      <Text style={[styles.boostText, { color: colors.muted }]}>{commentCount}</Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      style={[styles.shareBtn, { backgroundColor: colors.elevated }]}
+                      onPress={() => handleShare(post)}
+                    >
+                      <Ionicons name="share-social-outline" size={15} color={colors.muted} />
+                    </TouchableOpacity>
+                  </View>
                 </View>
               </GlassCard>
             );
           })}
 
-          {visiblePosts.length === 0 && (
+          {!loading && visiblePosts.length === 0 && (
             <View style={styles.emptyWrap}>
               <Ionicons name="planet-outline" size={40} color={colors.muted} />
               <Text style={[styles.emptyText, { color: colors.muted }]}>
@@ -345,7 +536,9 @@ export default function StudentCommunityScreen({ navigation }) {
         <View style={styles.modalOverlay}>
           <View style={[styles.modalCard, { backgroundColor: isDarkMode ? "#18181B" : "#FFFFFF", borderColor: colors.border }]}>
             <View style={styles.modalHeader}>
-              <Text style={[styles.modalTitle, { color: colors.foreground }]}>Create Community Post</Text>
+              <Text style={[styles.modalTitle, { color: colors.foreground }]}>
+                {editingId ? "Edit Community Post" : "Create Community Post"}
+              </Text>
               <TouchableOpacity onPress={() => setShowCreateModal(false)}>
                 <Ionicons name="close-circle" size={24} color={colors.muted} />
               </TouchableOpacity>
@@ -410,12 +603,67 @@ export default function StudentCommunityScreen({ navigation }) {
 
               <TouchableOpacity
                 activeOpacity={0.8}
-                style={[styles.submitPostBtn, { backgroundColor: "#CCFF00" }]}
+                disabled={publishing}
+                style={[styles.submitPostBtn, { backgroundColor: "#CCFF00", opacity: publishing ? 0.6 : 1 }]}
                 onPress={handleCreatePost}
               >
-                <Text style={styles.submitPostBtnText}>Publish to Feed 🚀</Text>
+                <Text style={styles.submitPostBtnText}>
+                  {publishing ? "Saving…" : editingId ? "Save Changes ✓" : "Publish to Feed 🚀"}
+                </Text>
               </TouchableOpacity>
             </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      {/* COMMENTS MODAL */}
+      <Modal
+        visible={Boolean(commentPostId)}
+        animationType="slide"
+        transparent
+        onRequestClose={() => setCommentPostId(null)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalCard, { backgroundColor: isDarkMode ? "#18181B" : "#FFFFFF", borderColor: colors.border }]}>
+            <View style={styles.modalHeader}>
+              <Text style={[styles.modalTitle, { color: colors.foreground, flex: 1, marginRight: 10 }]} numberOfLines={1}>
+                Comments ({(commentPost?.comments || []).length})
+              </Text>
+              <TouchableOpacity onPress={() => setCommentPostId(null)}>
+                <Ionicons name="close-circle" size={24} color={colors.muted} />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 320 }}>
+              {(commentPost?.comments || []).length === 0 ? (
+                <Text style={[styles.postBody, { color: colors.muted }]}>No comments yet. Start the discussion!</Text>
+              ) : (
+                (commentPost?.comments || []).map((c) => (
+                  <View key={c.id} style={[styles.linkBox, { backgroundColor: colors.elevated, borderColor: colors.border, alignItems: "flex-start", flexDirection: "column", gap: 2 }]}>
+                    <Text style={[styles.authorName, { color: colors.foreground, fontSize: 12 }]}>
+                      {c.author} <Text style={[styles.postTime, { color: colors.muted }]}>• {c.created_at}</Text>
+                    </Text>
+                    <Text style={[styles.postBody, { color: colors.muted, marginBottom: 0 }]}>{c.text}</Text>
+                  </View>
+                ))
+              )}
+            </ScrollView>
+
+            <TextInput
+              style={[styles.modalInput, { backgroundColor: colors.elevated, borderColor: colors.border, color: colors.foreground, marginTop: 10 }]}
+              placeholder="Write a comment…"
+              placeholderTextColor={colors.subtle}
+              value={commentText}
+              onChangeText={setCommentText}
+            />
+            <TouchableOpacity
+              activeOpacity={0.8}
+              disabled={commenting || !commentText.trim()}
+              style={[styles.submitPostBtn, { backgroundColor: "#CCFF00", opacity: commenting || !commentText.trim() ? 0.6 : 1, marginTop: 12 }]}
+              onPress={handleAddComment}
+            >
+              <Text style={styles.submitPostBtnText}>{commenting ? "Posting…" : "Add Comment"}</Text>
+            </TouchableOpacity>
           </View>
         </View>
       </Modal>

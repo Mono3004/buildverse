@@ -1,11 +1,40 @@
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, Modal, ScrollView, StyleSheet, Switch, TouchableOpacity, View } from "react-native";
+import { useFocusEffect } from "@react-navigation/native";
 import { Text, TextInput } from "../../components/AppText";
 import { Ionicons } from "@expo/vector-icons";
 import GlassCard from "../../components/GlassCard";
 import CustomButton from "../../components/CustomButton";
 import CertificateModal from "../../components/CertificateModal";
 import { darkColors, lightColors, theme, useThemeMode } from "../../theme";
+import { fetchMyPortfolioApi, savePortfolioApi, toCaseStudyPayload } from "../../lib/profileApi";
+
+// Map a MongoDB portfolio document to the shape this screen uses
+function mapPortfolioDoc(doc) {
+  return {
+    slug: doc.slug || "",
+    headline: doc.headline || "",
+    bio: doc.bio || "",
+    location: doc.location || "",
+    website: doc.website || "",
+    github: doc.github || "",
+    accent: doc.accent || "#CCFF00",
+    auto_publish: doc.autoPublish !== undefined ? Boolean(doc.autoPublish) : true,
+    published: doc.published !== undefined ? Boolean(doc.published) : true,
+  };
+}
+
+function mapCaseStudies(list) {
+  return (Array.isArray(list) ? list : []).map((cs) => ({
+    id: String(cs.id || cs._id),
+    title: cs.title || "",
+    summary: cs.summary || "",
+    role: cs.role || "",
+    stack: cs.stack || "",
+    link: cs.link || "",
+    published: Boolean(cs.published),
+  }));
+}
 
 const ACCENTS = ["#CCFF00", "#4FD1C5", "#8B8CF7", "#F97C7C", "#F7C948", "#5AC8FA"];
 
@@ -74,14 +103,101 @@ export default function StudentPortfolioScreen({ navigation }) {
 
   const liveCount = items.filter((i) => i.published).length;
 
-  const handleTogglePublish = () => {
+  // Latest case studies for debounced saves, and the pending save timer
+  const itemsRef = useRef(items);
+  const saveTimerRef = useRef(null);
+  const noticeTimerRef = useRef(null);
+  useEffect(() => {
+    itemsRef.current = items;
+  }, [items]);
+  useEffect(
+    () => () => {
+      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+      if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current);
+    },
+    []
+  );
+
+  const flashNotice = useCallback((msg) => {
+    setNotice(msg);
+    if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current);
+    noticeTimerRef.current = setTimeout(() => setNotice(""), 3500);
+  }, []);
+
+  // Apply a portfolio document from MongoDB to screen + form state
+  const applyPortfolioDoc = useCallback((doc, { withItems = true } = {}) => {
+    const mapped = mapPortfolioDoc(doc);
+    setPortfolio(mapped);
+    setSlug(mapped.slug);
+    setHeadline(mapped.headline);
+    setBio(mapped.bio);
+    setLocation(mapped.location);
+    setWebsite(mapped.website);
+    setGithub(mapped.github);
+    setAccent(mapped.accent);
+    setAutoPublish(mapped.auto_publish);
+    if (withItems) {
+      const mappedItems = mapCaseStudies(doc.caseStudies);
+      itemsRef.current = mappedItems;
+      setItems(mappedItems);
+    }
+  }, []);
+
+  // LOAD PORTFOLIO FROM MONGODB ON EVERY SCREEN FOCUS
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      (async () => {
+        const doc = await fetchMyPortfolioApi();
+        // Don't clobber edits that are still waiting to be saved
+        if (!active || !doc || saveTimerRef.current) return;
+        applyPortfolioDoc(doc);
+      })();
+      return () => {
+        active = false;
+      };
+    }, [applyPortfolioDoc])
+  );
+
+  // PERSIST THE FULL CASE STUDY LIST (PUT /portfolio { caseStudies })
+  const persistItems = useCallback(
+    async (nextItems, successMsg) => {
+      if (saveTimerRef.current) {
+        clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
+      }
+      const res = await savePortfolioApi({ caseStudies: nextItems.map(toCaseStudyPayload) });
+      if (!res) {
+        if (successMsg) flashNotice("Saved locally (backend offline).");
+        return;
+      }
+      if (!res.success) {
+        flashNotice(res.message || "Could not save case studies.");
+        return;
+      }
+      if (successMsg) flashNotice(successMsg);
+    },
+    [flashNotice]
+  );
+
+  const handleTogglePublish = async () => {
     const nextPublished = !portfolio.published;
     setPortfolio({ ...portfolio, published: nextPublished });
-    setNotice(nextPublished ? "Published — your profile is live." : "Profile unpublished (Draft).");
-    setTimeout(() => setNotice(""), 3500);
+    const res = await savePortfolioApi({ published: nextPublished });
+    if (res && res.success === false) {
+      setPortfolio((prev) => ({ ...prev, published: !nextPublished }));
+      flashNotice(res.message || "Could not update publish status.");
+      return;
+    }
+    if (res && res.data) applyPortfolioDoc(res.data, { withItems: false });
+    flashNotice(
+      nextPublished
+        ? `Published — your profile is live.${res ? "" : " (offline)"}`
+        : `Profile unpublished (Draft).${res ? "" : " (offline)"}`
+    );
   };
 
-  const handleSaveProfile = () => {
+  const handleSaveProfile = async () => {
     const updated = {
       ...portfolio,
       slug: slug.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-"),
@@ -94,8 +210,31 @@ export default function StudentPortfolioScreen({ navigation }) {
       auto_publish: autoPublish,
     };
     setPortfolio(updated);
-    setNotice("✓ Saved — public profile updated successfully.");
-    setTimeout(() => setNotice(""), 3500);
+    const res = await savePortfolioApi({
+      slug: updated.slug,
+      headline: updated.headline,
+      bio: updated.bio,
+      location: updated.location,
+      website: updated.website,
+      github: updated.github,
+      accent: updated.accent,
+      autoPublish: updated.auto_publish,
+      caseStudies: itemsRef.current.map(toCaseStudyPayload),
+    });
+    if (!res) {
+      flashNotice("Saved locally (backend offline).");
+      return;
+    }
+    if (!res.success) {
+      flashNotice(res.message || "Could not save profile.");
+      return;
+    }
+    if (saveTimerRef.current) {
+      clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+    }
+    if (res.data) applyPortfolioDoc(res.data);
+    flashNotice("✓ Saved — public profile updated successfully.");
   };
 
   const handleAddWork = () => {
@@ -108,17 +247,43 @@ export default function StudentPortfolioScreen({ navigation }) {
       link: "https://github.com/...",
       published: autoPublish,
     };
-    setItems([newWork, ...items]);
+    const nextItems = [newWork, ...itemsRef.current];
+    itemsRef.current = nextItems;
+    setItems(nextItems);
+    persistItems(nextItems, "✓ Case study added.");
   };
 
   const handleUpdateItem = (id, key, val) => {
-    setItems((prev) => prev.map((it) => (it.id === id ? { ...it, [key]: val } : it)));
+    const nextItems = itemsRef.current.map((it) => (it.id === id ? { ...it, [key]: val } : it));
+    itemsRef.current = nextItems;
+    setItems(nextItems);
+
+    if (key === "published") {
+      // Visibility toggle saves immediately
+      persistItems(nextItems, val ? "Case study is now visible on your profile." : "Case study hidden from your profile.");
+      return;
+    }
+    // Text edits are saved shortly after typing stops
+    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = setTimeout(() => {
+      saveTimerRef.current = null;
+      persistItems(itemsRef.current);
+    }, 900);
   };
 
   const handleRemoveItem = (id) => {
     Alert.alert("Remove Case Study", "Are you sure you want to delete this case study from your portfolio?", [
       { text: "Cancel", style: "cancel" },
-      { text: "Remove", style: "destructive", onPress: () => setItems(items.filter((i) => i.id !== id)) },
+      {
+        text: "Remove",
+        style: "destructive",
+        onPress: () => {
+          const nextItems = itemsRef.current.filter((i) => i.id !== id);
+          itemsRef.current = nextItems;
+          setItems(nextItems);
+          persistItems(nextItems, "Case study removed.");
+        },
+      },
     ]);
   };
 

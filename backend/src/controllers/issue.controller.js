@@ -3,7 +3,10 @@ const Issue = require("../models/issue.model");
 // GET /api/v1/issues
 exports.getIssues = async (req, res, next) => {
   try {
-    const issues = await Issue.find().sort({ resolved: 1, createdAt: -1 });
+    const filter = {};
+    if (req.query.projectId && /^[0-9a-fA-F]{24}$/.test(req.query.projectId)) filter.projectId = req.query.projectId;
+    if (req.query.assignee) filter.assignee = req.query.assignee;
+    const issues = await Issue.find(filter).sort({ resolved: 1, createdAt: -1 });
     res.json({ success: true, count: issues.length, data: issues });
   } catch (err) {
     next(err);
@@ -13,17 +16,18 @@ exports.getIssues = async (req, res, next) => {
 // POST /api/v1/issues
 exports.createIssue = async (req, res, next) => {
   try {
-    const { title, priority, projectId, status, assignee } = req.body;
+    const { title, priority, projectId, status, assignee, description } = req.body;
     const isDone = status === "done";
     const issue = await Issue.create({
       title,
       priority: priority || "Medium",
       status: status || "todo",
       assignee: assignee || "Elias Thorne",
-      projectId: projectId || null,
+      description: description || "",
+      projectId: projectId && /^[0-9a-fA-F]{24}$/.test(projectId) ? projectId : null,
       resolved: isDone,
       resolvedAt: isDone ? new Date() : null,
-      userId: req.user?._id,
+      userId: req.user?.id,
     });
     res.status(201).json({ success: true, data: issue });
   } catch (err) {

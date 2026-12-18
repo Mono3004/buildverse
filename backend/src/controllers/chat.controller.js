@@ -22,7 +22,16 @@ exports.getChatMessages = async (req, res, next) => {
       }
     }
 
-    const messages = await ChatMessage.find({ channel }).sort({ createdAt: 1 }).limit(100);
+    // Optional ?since=<ISO date> returns only messages newer than that (for polling)
+    const query = { channel };
+    if (req.query.since) {
+      const since = new Date(req.query.since);
+      if (!Number.isNaN(since.getTime())) query.createdAt = { $gt: since };
+    }
+
+    // Latest 200 messages, returned oldest -> newest
+    const latest = await ChatMessage.find(query).sort({ createdAt: -1 }).limit(200);
+    const messages = latest.reverse();
     res.json({ success: true, count: messages.length, data: messages });
   } catch (err) {
     next(err);
@@ -32,7 +41,7 @@ exports.getChatMessages = async (req, res, next) => {
 // POST /api/v1/chat
 exports.sendChatMessage = async (req, res, next) => {
   try {
-    const { sender, avatar, text, channel } = req.body;
+    const { sender, avatar, text, channel, userEmail, userId } = req.body;
     if (!text || !text.trim()) {
       return res.status(400).json({ success: false, message: "Message text is required" });
     }
@@ -42,7 +51,8 @@ exports.sendChatMessage = async (req, res, next) => {
       avatar: avatar || "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150",
       text: text.trim(),
       channel: channel || "general",
-      userId: req.user?._id,
+      userId: req.user?._id || (/^[0-9a-fA-F]{24}$/.test(String(userId || "")) ? userId : undefined),
+      userEmail: (userEmail || req.user?.email || "").toLowerCase().trim(),
     });
 
     res.status(201).json({ success: true, data: message });

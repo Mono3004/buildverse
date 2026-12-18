@@ -1,6 +1,20 @@
 const Group = require("../models/group.model");
 const Notification = require("../models/notification.model");
 const User = require("../models/user.model");
+const mongoose = require("mongoose");
+
+const normEmail = (e) => (typeof e === "string" ? e.toLowerCase().trim() : "");
+const validId = (id) => (id && mongoose.Types.ObjectId.isValid(String(id)) ? String(id) : null);
+
+// The group creator is either the stored creatorId or, for groups without one,
+// the first member that joined at creation time (non-seeded groups only).
+const isGroupCreator = (g, email, userId) => {
+  if (g.creatorId && userId && String(g.creatorId) === String(userId)) return true;
+  if (!g.creatorId && email && g.creatorName && g.creatorName !== "Admin") {
+    return (g.memberEmails || [])[0] === email;
+  }
+  return false;
+};
 
 const DEFAULT_GROUPS = [
   {
@@ -41,7 +55,8 @@ exports.getGroups = async (req, res, next) => {
       groups = await Group.insertMany(DEFAULT_GROUPS);
     }
 
-    const userEmail = req.query.email || req.user?.email;
+    const userEmail = normEmail(req.query.email || req.query.userEmail || req.user?.email);
+    const userId = validId(req.query.userId || req.user?.id);
 
     res.json({
       success: true,
@@ -55,8 +70,11 @@ exports.getGroups = async (req, res, next) => {
         description: g.description,
         isPrivate: g.isPrivate,
         creatorName: g.creatorName,
-        memberCount: g.memberCount || (g.members?.length || 1),
-        isMember: userEmail ? g.memberEmails?.includes(userEmail.toLowerCase().trim()) : false,
+        creatorId: g.creatorId,
+        memberCount: g.memberCount ?? (g.members?.length || 1),
+        joinedCount: (g.memberEmails || []).filter(Boolean).length,
+        isMember: userEmail ? (g.memberEmails || []).includes(userEmail) : false,
+        isCreator: isGroupCreator(g, userEmail, userId),
         createdAt: g.createdAt,
       })),
     });
@@ -68,7 +86,7 @@ exports.getGroups = async (req, res, next) => {
 // POST /api/v1/groups
 exports.createGroup = async (req, res, next) => {
   try {
-    const { name, topic, description, category, isPrivate, creatorName, userEmail } = req.body;
+    const { name, topic, description, category, isPrivate, creatorName, userEmail, userId, creatorId } = req.body;
 
     if (!name || !name.trim()) {
       return res.status(400).json({ success: false, message: "Group name is required" });
@@ -92,7 +110,7 @@ exports.createGroup = async (req, res, next) => {
       category: category || "Engineering",
       isPrivate: Boolean(isPrivate),
       creatorName: creatorName || req.user?.name || "Member",
-      creatorId: req.user?.id,
+      creatorId: validId(req.user?.id || creatorId || userId) || undefined,
       memberEmails: email ? [email] : [],
       memberCount: 1,
     });
@@ -107,8 +125,11 @@ exports.createGroup = async (req, res, next) => {
 exports.joinGroup = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const { userEmail, userName } = req.body;
-    const email = (userEmail || req.user?.email || "").toLowerCase().trim();
+    const { userEmail } = req.body;
+    const email = normEmail(userEmail || req.user?.email);
+    if (!email) {
+      return res.status(400).json({ success: false, message: "userEmail is required" });
+    }
 
     const group = await Group.findById(id);
     if (!group) {
@@ -159,9 +180,12 @@ exports.leaveGroup = async (req, res, next) => {
       return res.status(404).json({ success: false, message: "Group not found" });
     }
 
-    group.memberEmails = group.memberEmails.filter((e) => e !== email);
-    group.memberCount = Math.max(1, (group.memberCount || 1) - 1);
-    await group.save();
+    // Only decrement when the user was actually a member.
+    if (email && group.memberEmails.includes(email)) {
+      group.memberEmails = group.memberEmails.filter((e) => e !== email);
+      group.memberCount = Math.max(0, (group.memberCount || 1) - 1);
+      await group.save();
+    }
 
     res.json({
       success: true,
@@ -282,12 +306,64 @@ exports.leaveGroupByKey = async (req, res, next) => {
 
     if (email) {
       await Group.updateOne(
-        { slug: groupKey },
+        { slug: groupKey, memberEmails: email },
         { $pull: { memberEmails: email }, $inc: { memberCount: -1 } }
       );
     }
 
     res.json({ success: true, message: "Left group", data: { groupKey } });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// PUT /api/v1/groups/:id  (creator only)
+exports.updateGroup = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const email = normEmail(req.body.userEmail || req.user?.email);
+    const userId = validId(req.body.userId || req.user?.id);
+
+    const group = await Group.findById(id);
+    if (!group) {
+      return res.status(404).json({ success: false, message: "Group not found" });
+    }
+    if (!isGroupCreator(group, email, userId)) {
+      return res.status(403).json({ success: false, message: "Only the squad creator can edit it" });
+    }
+
+    const { name, topic, description, category, isPrivate } = req.body;
+    if (typeof name === "string" && name.trim()) group.name = name.trim();
+    if (typeof topic === "string") group.topic = topic.trim();
+    if (typeof description === "string") group.description = description.trim();
+    if (typeof category === "string" && category.trim()) group.category = category.trim();
+    if (typeof isPrivate !== "undefined") group.isPrivate = Boolean(isPrivate);
+    await group.save();
+
+    res.json({ success: true, data: group });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// DELETE /api/v1/groups/:id  (creator only; identity via body or query)
+exports.deleteGroup = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const src = { ...(req.query || {}), ...(req.body || {}) };
+    const email = normEmail(src.userEmail || src.email || req.user?.email);
+    const userId = validId(src.userId || req.user?.id);
+
+    const group = await Group.findById(id);
+    if (!group) {
+      return res.status(404).json({ success: false, message: "Group not found" });
+    }
+    if (!isGroupCreator(group, email, userId)) {
+      return res.status(403).json({ success: false, message: "Only the squad creator can delete it" });
+    }
+
+    await Group.findByIdAndDelete(id);
+    res.json({ success: true, message: `Deleted ${group.name}` });
   } catch (err) {
     next(err);
   }

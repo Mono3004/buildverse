@@ -31,11 +31,28 @@ const DEFAULT_CASE_STUDIES = [
   },
 ];
 
+const isObjectId = (v) => /^[0-9a-fA-F]{24}$/.test(String(v || ""));
+
+// Returns a slug that no other portfolio uses (appends -2, -3, ...)
+const uniqueSlug = async (base, excludeId) => {
+  const clean =
+    String(base || "portfolio").toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "") || "portfolio";
+  let candidate = clean;
+  let n = 1;
+  // eslint-disable-next-line no-await-in-loop
+  while (await Portfolio.exists(excludeId ? { slug: candidate, _id: { $ne: excludeId } } : { slug: candidate })) {
+    n += 1;
+    candidate = `${clean}-${n}`;
+  }
+  return candidate;
+};
+
 // GET /api/v1/portfolio
 exports.getMyPortfolio = async (req, res, next) => {
   try {
     const email = (req.query.email || req.user?.email || "").toLowerCase().trim();
-    const userId = req.query.userId || req.user?.id;
+    const rawUserId = req.query.userId || req.user?.id;
+    const userId = isObjectId(rawUserId) ? String(rawUserId) : null;
 
     let portfolio = null;
     if (userId) {
@@ -45,15 +62,25 @@ exports.getMyPortfolio = async (req, res, next) => {
       portfolio = await Portfolio.findOne({ userEmail: email });
     }
 
+    let user = null;
     if (!portfolio) {
       // Find user to seed initial portfolio
-      let user = null;
       if (email) user = await User.findOne({ email });
       if (!user && userId) user = await User.findById(userId);
-      if (!user) user = await User.findOne({ role: "student" });
+      // Only fall back to a demo student when the caller identified nobody
+      if (!user && !email && !userId) user = await User.findOne({ role: "student" });
 
-      const name = user ? user.name : "Member";
-      const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-") + (user ? `-${String(user._id).slice(-4)}` : "");
+      if (user) {
+        // The user may already own a portfolio stored under the other identifier
+        portfolio = await Portfolio.findOne({ $or: [{ userId: user._id }, { userEmail: user.email }] });
+      }
+    }
+
+    if (!portfolio) {
+      const name = user ? user.name : email ? email.split("@")[0] : "Member";
+      const slug = await uniqueSlug(
+        name.toLowerCase().replace(/[^a-z0-9]+/g, "-") + (user ? `-${String(user._id).slice(-4)}` : "")
+      );
 
       portfolio = await Portfolio.create({
         userId: user ? user._id : undefined,
@@ -123,27 +150,42 @@ exports.savePortfolio = async (req, res, next) => {
     } = req.body;
 
     const email = (userEmail || req.user?.email || "").toLowerCase().trim();
+    const validUserId = isObjectId(userId) ? String(userId) : undefined;
     let portfolio = null;
 
-    if (userId) {
-      portfolio = await Portfolio.findOne({ userId });
+    if (validUserId) {
+      portfolio = await Portfolio.findOne({ userId: validUserId });
     }
     if (!portfolio && email) {
       portfolio = await Portfolio.findOne({ userEmail: email });
     }
-    if (!portfolio && slug) {
+    // Slug lookup only for anonymous callers, so one user cannot overwrite another's portfolio by slug
+    if (!portfolio && slug && !email && !validUserId) {
       portfolio = await Portfolio.findOne({ slug: slug.toLowerCase() });
+    }
+    if (portfolio) {
+      if (validUserId && !portfolio.userId) portfolio.userId = validUserId;
+      if (email && !portfolio.userEmail) portfolio.userEmail = email;
     }
 
     if (!portfolio) {
       portfolio = new Portfolio({
-        userId,
+        userId: validUserId,
         userEmail: email,
-        slug: slug || `portfolio-${Date.now()}`,
+        slug: await uniqueSlug(slug || `portfolio-${Date.now()}`),
       });
     }
 
-    if (slug) portfolio.slug = slug.toLowerCase().replace(/[^a-z0-9-]+/g, "");
+    if (slug) {
+      const nextSlug = slug.toLowerCase().replace(/[^a-z0-9-]+/g, "");
+      if (nextSlug && nextSlug !== portfolio.slug) {
+        const taken = await Portfolio.exists({ slug: nextSlug, _id: { $ne: portfolio._id } });
+        if (taken) {
+          return res.status(409).json({ success: false, message: `Profile URL "${nextSlug}" is already taken` });
+        }
+        portfolio.slug = nextSlug;
+      }
+    }
     if (headline !== undefined) portfolio.headline = headline.trim();
     if (bio !== undefined) portfolio.bio = bio.trim();
     if (location !== undefined) portfolio.location = location.trim();

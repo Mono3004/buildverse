@@ -5,7 +5,9 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import GlassCard from "../../components/GlassCard";
 import GuideCard from "../../components/GuideCard";
-import { approveReview, getReviews } from "../../lib/workspaceData";
+import { useFocusEffect } from "@react-navigation/native";
+import { approveReview, getReviews, fetchReviews, fetchMentees, fetchCourses } from "../../lib/workspaceData";
+import { fetchUsersApi, getCurrentUserSession } from "../../lib/api";
 import { darkColors, lightColors, theme, useThemeMode } from "../../theme";
 
 export default function MentorOverviewScreen({ navigation }) {
@@ -21,6 +23,33 @@ export default function MentorOverviewScreen({ navigation }) {
       return [];
     }
   });
+
+  const [stats, setStats] = useState({ mentees: 0, projects: 0, courses: 0, rating: null });
+
+  useFocusEffect(
+    React.useCallback(() => {
+      let alive = true;
+      const me = getCurrentUserSession()?.user;
+      Promise.all([fetchReviews(), fetchMentees(), fetchCourses({ mentorOnly: true }), fetchUsersApi()]).then(
+        ([r, m, c, users]) => {
+          if (!alive) return;
+          if (Array.isArray(r)) setReviews(r);
+          const projectIds = new Set();
+          (m || []).forEach((x) => (x.projects || []).forEach((p) => projectIds.add(String(p.id))));
+          const self = (users || []).find((u) => u.email === me?.email);
+          setStats({
+            mentees: (m || []).length,
+            projects: projectIds.size,
+            courses: (c || []).length,
+            rating: self?.rating ?? null,
+          });
+        }
+      );
+      return () => {
+        alive = false;
+      };
+    }, [])
+  );
 
   const handleApprove = (reviewId) => {
     try {
@@ -79,8 +108,8 @@ export default function MentorOverviewScreen({ navigation }) {
                 <Ionicons name="people" size={15} color="#CCFF00" />
               </View>
             </View>
-            <Text style={[styles.statNumber, { color: "#F8FAFC" }]}>12</Text>
-            <Text style={[styles.statFoot, { color: "#CCFF00" }]}>3 active projects</Text>
+            <Text style={[styles.statNumber, { color: "#F8FAFC" }]}>{stats.mentees}</Text>
+            <Text style={[styles.statFoot, { color: "#CCFF00" }]}>{stats.projects} active project{stats.projects === 1 ? "" : "s"}</Text>
           </GlassCard>
 
           <GlassCard style={styles.statCard} elevated>
@@ -96,13 +125,13 @@ export default function MentorOverviewScreen({ navigation }) {
 
           <GlassCard style={styles.statCard} elevated>
             <View style={styles.statTop}>
-              <Text style={[styles.statLabel, { color: "#94A3B8" }]}>LIVE WORKSHOPS</Text>
+              <Text style={[styles.statLabel, { color: "#94A3B8" }]}>MY COURSES</Text>
               <View style={[styles.statIconCircle, { backgroundColor: "rgba(204, 255, 0, 0.1)" }]}>
                 <Ionicons name="videocam" size={15} color="#CCFF00" />
               </View>
             </View>
-            <Text style={[styles.statNumber, { color: "#F8FAFC" }]}>2</Text>
-            <Text style={[styles.statFoot, { color: "#CCFF00" }]}>Scheduled today</Text>
+            <Text style={[styles.statNumber, { color: "#F8FAFC" }]}>{stats.courses}</Text>
+            <Text style={[styles.statFoot, { color: "#CCFF00" }]}>Published courses</Text>
           </GlassCard>
 
           <GlassCard style={styles.statCard} elevated>
@@ -112,8 +141,8 @@ export default function MentorOverviewScreen({ navigation }) {
                 <Ionicons name="star" size={15} color="#CCFF00" />
               </View>
             </View>
-            <Text style={[styles.statNumber, { color: "#F8FAFC" }]}>4.9</Text>
-            <Text style={[styles.statFoot, { color: "#64748B" }]}>From 85 reviews</Text>
+            <Text style={[styles.statNumber, { color: "#F8FAFC" }]}>{stats.rating != null ? Number(stats.rating).toFixed(1) : "–"}</Text>
+            <Text style={[styles.statFoot, { color: "#64748B" }]}>From {safeReviews.length} review{safeReviews.length === 1 ? "" : "s"}</Text>
           </GlassCard>
         </View>
 

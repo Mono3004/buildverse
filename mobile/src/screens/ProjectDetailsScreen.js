@@ -5,7 +5,29 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import GlassCard from "../components/GlassCard";
 import CustomButton from "../components/CustomButton";
-import { deleteProjectApi } from "../lib/api";
+import {
+  deleteProjectApi,
+  fetchIssues,
+  createIssueApi,
+  toggleIssueStatusApi,
+  updateProjectApi,
+  addProjectMemberApi,
+  getCurrentUserSession,
+} from "../lib/api";
+
+const STATUS_LABEL = { todo: "Backlog", in_progress: "In Progress", in_review: "In Review", done: "Completed" };
+const issueCode = (project, issue, i) =>
+  `${String(project.name || "PRJ").replace(/[^a-zA-Z]/g, "").slice(0, 3).toUpperCase() || "PRJ"}-${String(100 + i)}`;
+// Backend issue -> this screen's task shape
+const toTask = (project) => (issue, i) => ({
+  id: issue.id,
+  code: issueCode(project, issue, i),
+  title: issue.title,
+  desc: issue.description || `Assigned to ${issue.assignee}`,
+  status: STATUS_LABEL[issue.status] || "In Progress",
+  isDone: issue.status === "done",
+  priority: String(issue.priority || "Medium").toUpperCase(),
+});
 import { darkColors, lightColors, theme, useThemeMode } from "../theme";
 
 const INITIAL_PROJECT_ISSUES = [
@@ -36,8 +58,18 @@ export default function ProjectDetailsScreen({ route, navigation }) {
   };
 
   const [project, setProject] = useState(initialProject);
-  const [issues, setIssues] = useState(INITIAL_PROJECT_ISSUES);
-  const [teamMembers, setTeamMembers] = useState(route.params?.project?.members || DEFAULT_TEAM_MEMBERS);
+  const isRealProject = /^[0-9a-fA-F]{24}$/.test(String(initialProject.id || ""));
+  const [issues, setIssues] = useState(isRealProject ? [] : INITIAL_PROJECT_ISSUES);
+  const [teamMembers, setTeamMembers] = useState(
+    route.params?.project?.members?.length ? route.params.project.members : isRealProject ? [] : DEFAULT_TEAM_MEMBERS
+  );
+
+  React.useEffect(() => {
+    if (!isRealProject) return;
+    fetchIssues(initialProject.id).then((list) => {
+      if (Array.isArray(list)) setIssues(list.map(toTask(initialProject)));
+    });
+  }, [initialProject.id]);
   const [synced, setSynced] = useState(false);
 
   // NEW TODO / ISSUE CREATION MODAL STATE WITH PRIORITY SELECTOR
@@ -70,7 +102,7 @@ export default function ProjectDetailsScreen({ route, navigation }) {
   };
 
   // COMPLETE PROJECT BUTTON HANDLER — FILLS PROGRESS LINE 100% GREEN
-  const handleCompleteProject = () => {
+  const handleCompleteProject = async () => {
     const updatedProj = {
       ...project,
       status: "Completed",
@@ -81,15 +113,22 @@ export default function ProjectDetailsScreen({ route, navigation }) {
     setProject(updatedProj);
 
     // Mark all issues resolved
+    const open = issues.filter((i) => !i.isDone);
     setIssues((prev) =>
       prev.map((i) => ({ ...i, isDone: true, status: "Completed" }))
     );
+    if (isRealProject) {
+      await updateProjectApi(project.id, { status: "Completed", progress: 100, tag: "Completed" });
+      await Promise.all(open.map((i) => toggleIssueStatusApi(i.id, "done")));
+    }
 
     // Notify ProjectsScreen to update project status & progress bar in real-time
     navigation.navigate("ProjectsTab", { updatedProject: updatedProj });
   };
 
   const handleToggleTodo = (id) => {
+    const target = issues.find((i) => i.id === id);
+    if (isRealProject && target) toggleIssueStatusApi(id, target.isDone ? "in_progress" : "done");
     setIssues((prev) =>
       prev.map((item) =>
         item.id === id
@@ -99,9 +138,9 @@ export default function ProjectDetailsScreen({ route, navigation }) {
     );
   };
 
-  const handleAddTodoSubmit = () => {
+  const handleAddTodoSubmit = async () => {
     if (!newTodoTitle.trim()) return;
-    const createdTodo = {
+    let createdTodo = {
       id: `todo_${Date.now()}`,
       code: `PHX-${Math.floor(100 + Math.random() * 900)}`,
       title: newTodoTitle.trim(),
@@ -110,19 +149,34 @@ export default function ProjectDetailsScreen({ route, navigation }) {
       isDone: false,
       priority: selectedPriority,
     };
+    if (isRealProject) {
+      const saved = await createIssueApi({
+        title: newTodoTitle.trim(),
+        description: newTodoDesc.trim(),
+        priority: selectedPriority,
+        status: "in_progress",
+        assignee: getCurrentUserSession()?.user?.name || "Unassigned",
+        projectId: project.id,
+      });
+      if (saved) createdTodo = toTask(project)(saved, issues.length);
+    }
     setIssues((prev) => [createdTodo, ...prev]);
     setNewTodoTitle("");
     setNewTodoDesc("");
     setShowAddTodoModal(false);
   };
 
-  const handleSaveSettings = () => {
+  const handleSaveSettings = async () => {
     const updatedProj = {
       ...project,
       name: editProjectName.trim() || project.name,
       description: editProjectDesc.trim() || project.description,
     };
     setProject(updatedProj);
+    if (isRealProject) {
+      await updateProjectApi(project.id, { name: updatedProj.name, description: updatedProj.description });
+      navigation.setParams({ project: updatedProj });
+    }
     setShowSettingsModal(false);
   };
 
@@ -133,8 +187,17 @@ export default function ProjectDetailsScreen({ route, navigation }) {
     navigation.navigate("ProjectsTab", { deletedProjectId: targetId });
   };
 
-  const handleInviteSubmit = () => {
+  const handleInviteSubmit = async () => {
     if (!inviteEmail.trim()) return;
+    if (isRealProject) {
+      const saved = await addProjectMemberApi(project.id, { email: inviteEmail.trim().toLowerCase(), role: inviteRole });
+      if (saved) {
+        setTeamMembers(saved.members);
+        setInviteEmail("");
+        setShowInviteModal(false);
+        return;
+      }
+    }
     const newMember = {
       id: `tm_${Date.now()}`,
       name: inviteEmail.split("@")[0],

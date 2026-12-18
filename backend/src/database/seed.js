@@ -10,15 +10,15 @@ module.exports = async function autoSeedDatabase() {
     const userCount = await User.countDocuments();
     if (userCount === 0) {
       const salt = await bcrypt.genSalt(10);
-      const passwordHash = await bcrypt.hash("admin123", salt);
+      const passwordHash = await bcrypt.hash("123456", salt);
 
       await User.create({
         name: "Elias Thorne",
-        email: "admin@buildverse.io",
+        email: "admin@gmail.com",
         passwordHash,
         role: "admin",
       });
-      logger.info("MongoDB: Initial Root Admin (admin@buildverse.io) initialized successfully");
+      logger.info("MongoDB: Initial Root Admin (admin@gmail.com) initialized successfully");
     }
 
     // Ensure all demo projects and demo issues are removed for a pure dynamic state
