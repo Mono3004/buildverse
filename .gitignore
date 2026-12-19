@@ -38,3 +38,6 @@ dist-ssr
 # Agent IDE customizations and recordings
 .agents/
 *.mp4
+
+# Backend secrets
+backend/.env
